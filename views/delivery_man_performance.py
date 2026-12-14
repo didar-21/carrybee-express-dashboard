@@ -18,8 +18,8 @@ data = require("facts", "riders")
 facts, riders = data["facts"], data["riders"]
 ref = reference_date(facts)
 
-page_header("Riders", "Who carries the network?",
-            f"Every rider's parcels and outcomes. Tenure is counted up to {ref:%d %b %Y}, the last day in the data.")
+page_header("", "Results by rider",
+            f"Tenure is counted to {ref:%d %b %Y}, the last closing date in the data.")
 flt = filter_bar(facts, show_status=False, key="dm")
 view = flt.apply(facts)
 st.caption(f"Showing **{len(view):,}** of {len(facts):,} orders · {describe(flt, facts)}")
@@ -37,22 +37,22 @@ tk = tokens()
 succ = n_delivered / assigned if assigned else float("nan")
 ret = n_returned / assigned if assigned else float("nan")
 hero_row([
-    dict(label="Team handover rate", frac=succ, color=tk["delivered"], key="dm_h1", tag="Success",
+    dict(label="Success rate, all riders", frac=succ, color=tk["delivered"], key="dm_h1", tag="Success",
          meter=kpi_meter(n_delivered, assigned, "var(--cb-delivered)", "dm_deliv", "Delivered of assigned orders", 300),
-         detail=f"<b>{fmt_int(n_delivered)}</b> of {fmt_int(assigned)} assigned parcels delivered",
+         detail=f"{fmt_int(n_delivered)} of {fmt_int(assigned)} assigned orders",
          help_text="Delivered ÷ orders assigned to the riders in this view."),
-    dict(label="Team return ratio", frac=ret, color=tk["returned"], key="dm_h2", tag="Return",
+    dict(label="Return ratio, all riders", frac=ret, color=tk["returned"], key="dm_h2", tag="Return",
          meter=kpi_meter(n_returned, assigned, "var(--cb-returned)", "dm_ret", "Returned of assigned orders", 370),
-         detail=f"<b>{fmt_int(n_returned)}</b> parcels came back to the merchant",
+         detail=f"{fmt_int(n_returned)} returned ÷ {fmt_int(assigned)} assigned",
          help_text="Returned ÷ assigned orders (the Q5 definition of return ratio)."),
-    dict(label="Riders to coach", value=fmt_int(n_flagged), color=tk["breach"], key="dm_h3", tag="Q5",
+    dict(label="Q5 riders", value=fmt_int(n_flagged), color=tk["breach"], key="dm_h3", tag="Q5",
          meter=kpi_meter(n_flagged, len(riders), "var(--cb-breach)", "dm_q5",
                          "Delivery men meeting both Q5 conditions (of the roster)", 440),
-         detail=f"of <b>{len(riders)}</b> on the roster · 30+ days in, returns above 20%",
+         detail=f"of {len(riders)}: tenure over 30 days, return ratio over 20%",
          help_text="Q5: tenure over 30 days and return ratio over 20%, over the whole period (not filtered)."),
 ])
 stat_strip([
-    dict(label="Active riders", value=fmt_int(len(active)), help=f"Riders with orders · {len(riders)} on the roster"),
+    dict(label="Active riders", value=fmt_int(len(active)), help=f"Riders with orders, of {len(riders)} on the roster"),
     dict(label="Assigned", value=fmt_int(assigned), help="Orders assigned to active riders"),
     dict(label="Per rider", value=f"{active['orders'].mean():.1f}", help="Average assigned orders per active rider"),
     dict(label="Delivered", value=fmt_int(n_delivered), color=tk["delivered"], help="order_status = Delivery"),
@@ -63,28 +63,28 @@ stat_strip([
 _f = []
 if len(active):
     star = active.sort_values(["delivered", "success_rate"], ascending=False).iloc[0]
-    _f.append(f"**{star['delivery_man_name']}** ({star['working_area']}) delivered the most: "
-              f"**{fmt_int(star['delivered'])}** of {fmt_int(star['orders'])} parcels.")
+    _f.append(f"{star['delivery_man_name']} ({star['working_area']}) delivered the most orders: "
+              f"{fmt_int(star['delivered'])} of {fmt_int(star['orders'])}.")
 _rk = active[active["orders"] >= MIN_ORDERS]
 if len(_rk):
     low1 = _rk.sort_values(["success_rate", "orders"], ascending=[True, False]).iloc[0]
-    _f.append(f"Lowest success among riders with {MIN_ORDERS}+ parcels: **{low1['delivery_man_name']}** at "
-              f"**{fmt_pct(low1['success_rate'])}** ({fmt_int(low1['delivered'])} of {fmt_int(low1['orders'])}).")
-_f.append(f"**{n_flagged}** experienced riders return more than 1 parcel in 5; they are the first coaching list.")
-findings(_f, title="What stands out")
+    _f.append(f"Among riders with {MIN_ORDERS} or more orders, {low1['delivery_man_name']} has the lowest success rate, "
+              f"{fmt_pct(low1['success_rate'])} ({fmt_int(low1['delivered'])} of {fmt_int(low1['orders'])}).")
+_f.append(f"{n_flagged} of {len(riders)} riders meet both Q5 conditions over the full period.")
+findings(_f, title="Notes")
 st.write("")
 
 ranked = active[active["orders"] >= MIN_ORDERS]
 c1, c2 = st.columns(2, gap="medium")
 with c1:
-    with card("top", "Top 10 by parcels delivered", "Label shows delivered of assigned and success rate"):
+    with card("top", "Top 10 by delivered orders", "Delivered of assigned, and success rate"):
         top = active.sort_values(["delivered", "success_rate"], ascending=False).head(10)
         top = top.assign(label=top["delivery_man_name"] + " · " + top["working_area"])
         charts.show(charts.hbar(top, "label", "delivered",
                                 text=[f"{d} of {o} · {r:.0%}" for d, o, r in zip(top["delivered"], top["orders"], top["success_rate"])],
                                 hover="%{y}: %{x} delivered"), "dm_top", height=380)
 with c2:
-    with card("low", "Bottom 10 by success rate",
+    with card("low", "Lowest 10 by success rate",
               f"Lowest delivery success rate (bottom 10, riders with ≥ {MIN_ORDERS} orders)"):
         low = ranked.sort_values(["success_rate", "orders"], ascending=[True, False]).head(10)
         low = low.assign(label=low["delivery_man_name"] + " · " + low["working_area"])
@@ -94,12 +94,12 @@ with c2:
 
 c1, c2 = st.columns(2, gap="medium")
 with c1:
-    with card("rr", "Volume vs returns", "One dot per rider · highlighted = on the Q5 coaching list"):
+    with card("rr", "Assigned orders and return ratio", "One dot per rider. Highlighted riders meet Q5."):
         charts.show(charts.scatter_riders(active, "orders", "return_ratio", "Assigned orders", "Return ratio",
                                           flag_col="q5_flag", flag_name="Q5 flagged", y_threshold=0.20),
                     "dm_rr", height=380)
 with c2:
-    with card("tenure", "Experience vs returns", "Dashed lines mark the Q5 limits (30 days, 20%)"):
+    with card("tenure", "Tenure and return ratio", "Dashed lines mark the Q5 limits: 30 days and 20%"):
         charts.show(charts.scatter_riders(active, "tenure_days", "return_ratio", "Tenure (days)", "Return ratio",
                                           flag_col="q5_flag", flag_name="Q5 flagged", y_threshold=0.20,
                                           x_threshold=30), "dm_tenure", height=380)
@@ -109,7 +109,7 @@ note(f"Tenure is context, not a quality score. Across active riders the correlat
      "22 orders in the data were picked up before their rider's joining_date; they are kept as recorded.")
 
 st.write("")
-with card("table", "Rider league table", "Most delivered first, then success rate · ties share a place"):
+with card("table", "Rider ranking", "By delivered orders, then success rate. Ties share a rank."):
     show_q5 = st.toggle("Show only Q5-flagged delivery men", key="dm_q5_only")
     tbl = t[t["q5_flag"]] if show_q5 else t
     tbl = tbl[["rank", "delivery_man_id", "delivery_man_name", "working_area", "joining_date", "tenure_days", "orders",

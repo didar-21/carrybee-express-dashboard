@@ -12,8 +12,8 @@ from services import quality_service as q
 from utils.formatting import fmt_dt, fmt_int
 from utils.theme import tokens
 
-page_header("Data & method", "Can these numbers be trusted?",
-            "Live checks on the source tables, plus how every figure is defined.")
+page_header("", "Data checks",
+            "Integrity checks run against the database. Source files are loaded without changes.")
 
 try:
     counts = svc.load_table_counts()
@@ -35,15 +35,15 @@ total_rows = sum(int(v or 0) for v in c.values())
 n_missing = int(missing["missing"].sum()) if len(missing) else 0
 n_dupkeys = int(dups["duplicate_primary_keys"].sum()) if "duplicate_primary_keys" in dups else 0
 hero_row([
-    dict(label="Integrity checks passed", value=f"{passes}/{len(checks)}", color=t["good_text"], key="dq_h1", tag="Checks",
+    dict(label="Checks passed", value=f"{passes}/{len(checks)}", color=t["good_text"], key="dq_h1", tag="Checks",
          meter=kpi_meter(passes, len(checks), "var(--cb-good-text)", "dq_pass", "Integrity checks passed"),
-         detail=f"<b>{fails}</b> failures · <b>{notes}</b> documented notes",
+         detail=f"{fails} failed, {notes} noted",
          help_text="Live checks from database/validation.sql; failing_rows = 0 is a pass."),
-    dict(label="Rows loaded unchanged", value=fmt_int(total_rows), color=t["highlight"], key="dq_h2", tag="Source",
-         detail="4 workbooks → 4 tables, loaded as-is",
+    dict(label="Rows loaded", value=fmt_int(total_rows), color=t["highlight"], key="dq_h2", tag="Source",
+         detail="From 4 Excel files into 4 tables",
          help_text="Total rows across customers, delivery_men, orders and order_logs."),
     dict(label="Missing cells", value=fmt_int(n_missing), color=t["returned"], key="dq_h3", tag="Gaps",
-         detail=f"<b>{fmt_int(n_dupkeys)}</b> duplicate primary keys",
+         detail=f"{fmt_int(n_dupkeys)} duplicate primary keys",
          help_text="NULL or blank cells across all tables; see the per-column breakdown below."),
 ])
 stat_strip([
@@ -53,15 +53,14 @@ stat_strip([
     dict(label="order_logs", value=fmt_int(c.get("order_logs")), help="rows (events, not orders)"),
 ], key="dq")
 findings([
-    f"**{passes} of {len(checks)}** integrity checks pass; " + (f"**{fails}** need attention." if fails else "none fail."),
-    f"**{fmt_int(n_missing)}** missing cells and **{fmt_int(n_dupkeys)}** duplicate keys across the source tables.",
-    "Every figure in the dashboard is computed live from these tables; nothing is hardcoded.",
-], title="Trust at a glance")
+    f"{passes} of {len(checks)} checks pass" + (f" and {fails} fail." if fails else (f"; the other {notes} is a documented note." if notes else ".")),
+    f"The source tables have {fmt_int(n_missing)} missing cells and {fmt_int(n_dupkeys)} duplicate keys.",
+], title="Notes")
 st.write("")
 
 c1, c2 = st.columns([1.5, 1], gap="medium")
 with c1:
-    with card("checks", "Health checks", "From database/validation.sql · zero failing rows = pass"):
+    with card("checks", "Integrity checks", "From database/validation.sql. Zero failing rows is a pass."):
         st.markdown(segmented_html([dict(label="Pass", count=passes, color="var(--cb-good-text)"),
                                     dict(label="Note", count=notes, color="var(--cb-warn-text)"),
                                     dict(label="Fail", count=fails, color="var(--cb-bad-text)")],
@@ -72,16 +71,16 @@ with c1:
                        "check_name": st.column_config.TextColumn("Check", width="large"),
                        "failing_rows": "Failing rows", "severity": "Severity"})
 with c2:
-    with card("missing", "Gaps in the data", "Empty or NULL cells per table"):
+    with card("missing", "Missing values", "NULL or blank cells per table"):
         m = missing.groupby("table_name", sort=False)["missing"].sum().reset_index()
         data_table(m, key="dq_missing", column_config={"table_name": "Table", "missing": "Missing cells"})
         with st.expander("Per column"):
             st.dataframe(missing, hide_index=True, width="stretch", key="dq_missing_cols")
-    with card("dups", "Repeats", "Duplicate keys, and rows identical apart from the key"):
+    with card("dups", "Duplicates", "Repeated keys, and rows identical apart from the key"):
         data_table(dups, key="dq_dups", column_config={
             "table_name": "Table", "duplicate_primary_keys": "Duplicate keys",
             "duplicate_rows_excluding_key": "Identical rows (excl. key)"})
-    with card("conn", "Source and freshness"):
+    with card("conn", "Connection"):
         rows = [("Status", "Connected" if status.get("ok") else "Unavailable"),
                 ("Provider", status.get("provider", "–")), ("Database", str(status.get("database", "–"))),
                 ("Server", status.get("version", "–")), ("SSL", status.get("ssl", "–")),

@@ -22,8 +22,8 @@ from utils.theme import status_colors, tokens
 data = require("facts", "city_change")
 facts, events = data["facts"], data["city_change"]
 
-page_header("Re-routed", "What happens when a parcel changes city?",
-            "Parcels with a “City Change processed” log, and how their journey ended.")
+page_header("", "City changes",
+            "Orders with a \"City Change processed\" log. Final status comes from the orders table.")
 flt = filter_bar(facts, key="cc")
 view = flt.apply(facts)
 cc = view[view["has_city_change"]].merge(events, on="order_id", how="left", suffixes=("", "_ev"))
@@ -39,21 +39,21 @@ n = k["total_orders"]
 t = tokens()
 net = kpis(view)
 hero_row([
-    dict(label="Parcels re-routed", frac=share, color=t["series"][6], key="cc_h1", tag="City change",
+    dict(label="Orders with a city change", frac=share, color=t["series"][6], key="cc_h1", tag="",
          meter=kpi_meter(n, len(view), t["series"][6], "cc_share", "City Change orders of all filtered orders"),
-         detail=f"<b>{fmt_int(n)}</b> of {fmt_int(len(view))} parcels changed delivery city",
+         detail=f"{fmt_int(n)} of {fmt_int(len(view))} orders",
          help_text="Distinct orders with a “City Change processed” log ÷ all orders in the filter."),
-    dict(label="Still reached the customer", frac=k["success_rate"], color=t["delivered"], key="cc_h2", tag="Success",
+    dict(label="Delivered after the change", frac=k["success_rate"], color=t["delivered"], key="cc_h2", tag="Success",
          meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "cc_del", "Delivered of City Change orders", 370),
-         detail=f"<b>{fmt_int(k['delivered'])}</b> delivered · network {fmt_pct(net['success_rate'])}",
+         detail=f"{fmt_int(k['delivered'])} orders. All orders: {fmt_pct(net['success_rate'])}",
          help_text="Delivered ÷ City Change orders. Final status comes from the orders table."),
-    dict(label="Arrived late after the change", frac=k["sla_breach_rate"], color=t["breach"], key="cc_h3", tag="SLA",
+    dict(label="Late after the change", frac=k["sla_breach_rate"], color=t["breach"], key="cc_h3", tag="SLA",
          meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "cc_sla", "City Change orders that breached their SLA", 440),
-         detail=f"<b>{fmt_int(k['sla_breaches'])}</b> late · network {fmt_pct(net['sla_breach_rate'])}",
+         detail=f"{fmt_int(k['sla_breaches'])} orders. All orders: {fmt_pct(net['sla_breach_rate'])}",
          help_text="SLA breaches ÷ City Change orders; the SLA uses the new delivery city."),
 ])
 stat_strip([
-    dict(label="Re-routed", value=fmt_int(n), help="Distinct City Change orders"),
+    dict(label="City changes", value=fmt_int(n), help="Distinct City Change orders"),
     dict(label="Delivered", value=fmt_int(k["delivered"]), color=sc["Delivery"], help="After the change"),
     dict(label="Returned", value=fmt_int(k["returned"]), color=sc["Return"], help="After the change"),
     dict(label="Lost", value=fmt_int(k["lost"]), color=sc["Lost"], help="After the change"),
@@ -62,30 +62,30 @@ stat_strip([
 _top = cc.groupby("city_change_reason")["order_id"].nunique().sort_values(ascending=False)
 _f = []
 if len(_top):
-    _f.append(f"Most common reason: **{_top.index[0]}**, behind **{fmt_pct(_top.iloc[0] / n)}** of re-routes "
-              f"({fmt_int(_top.iloc[0])} parcels).")
+    _f.append(f"The most common reason is \"{_top.index[0]}\": {fmt_int(_top.iloc[0])} orders, "
+              f"{fmt_pct(_top.iloc[0] / n)} of city changes.")
 _d = k["success_rate"] - net["success_rate"]
-_f.append(f"Re-routed parcels are delivered **{abs(_d) * 100:.1f} pts {'less' if _d < 0 else 'more'}** often than "
-          f"the network ({fmt_pct(k['success_rate'])} vs {fmt_pct(net['success_rate'])}).")
+_f.append(f"Success rate after a city change is {fmt_pct(k['success_rate'])}, against {fmt_pct(net['success_rate'])} "
+          f"for all orders.")
 _l = k["sla_breach_rate"] - net["sla_breach_rate"]
-_f.append(f"They run late **{fmt_pct(k['sla_breach_rate'])}** of the time, "
-          f"{abs(_l) * 100:.1f} pts {'above' if _l >= 0 else 'below'} the network.")
-findings(_f, title="What stands out")
+_f.append(f"Their SLA breach rate is {fmt_pct(k['sla_breach_rate'])}, {abs(_l) * 100:.1f} points "
+          f"{'above' if _l >= 0 else 'below'} all orders.")
+findings(_f, title="Notes")
 st.write("")
-with card("cc_mix", "How re-routed parcels ended",
-          "Outcome after the change, and the late share by route (new delivery city)"):
+with card("cc_mix", "Outcomes and late orders after a city change",
+          "Route type uses the new delivery city"):
     outcome_sla_panel(cc, "cc", status_label="Final status of City Change orders")
 st.write("")
 
 reasons = cc.groupby("city_change_reason").agg(orders=("order_id", "nunique")).reset_index()
 c1, c2 = st.columns(2, gap="medium")
 with c1:
-    with card("reasons", "Why parcels were re-routed", "One count per parcel, by stated reason"):
+    with card("reasons", "Reasons", "Orders per reason"):
         charts.show(charts.hbar(reasons, "city_change_reason", "orders",
                                 text=[f"{v} · {v / len(cc):.0%}" for v in reasons["orders"]],
                                 hover="%{y}: %{x} orders"), "cc_reasons", height=300)
 with c2:
-    with card("status", "Outcome for each reason", "Delivered, returned and lost per reason"):
+    with card("status", "Final status by reason", ""):
         g = cc.pivot_table(index="city_change_reason", columns="order_status", values="order_id",
                            aggfunc="nunique", fill_value=0).reindex(columns=ORDER_STATUSES, fill_value=0)
         fig = go.Figure()
@@ -100,11 +100,11 @@ with c2:
 
 c1, c2 = st.columns([1.2, 1], gap="medium")
 with c1:
-    with card("aging", "Time taken, by outcome", "One dot per parcel · lines mark the 24 h and 48 h promises"):
+    with card("aging", "Aging by final status", "One dot per order. Lines mark the 24 h and 48 h SLA."):
         charts.show(charts.aging_box(cc, "order_status", ORDER_STATUSES, sc, charts.STATUS_LABEL), "cc_aging",
                     height=360)
 with c2:
-    with card("compare", "Re-routed vs regular parcels", "Hours from pickup to outcome, same filters"):
+    with card("compare", "Aging: city change vs other orders", "Hours from pickup to final status"):
         other = view[~view["has_city_change"]]
         comp = [("City Change", cc), ("No City Change", other)]
         rows = [(n, len(d), d["aging_hours"].mean(), d["aging_hours"].median(), d["sla_breached"].mean()) for n, d in comp]

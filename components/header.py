@@ -23,8 +23,8 @@ _ROUTE = (
 def page_header(eyebrow: str, title: str, subtitle: str = "", chip: str = "") -> None:
     chip_html = f'<span class="cb-chip">{html.escape(chip)}</span>' if chip else ""
     st.markdown(
-        f'<div class="cb-header"><div><div class="cb-eyebrow"><span class="cb-eyebrow-dot"></span>'
-        f'{html.escape(eyebrow)}</div>'
+        f'<div class="cb-header"><div>'
+        + (f'<div class="cb-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else '') +
         f'<h1 class="cb-title">{html.escape(title)}</h1>'
         f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html or _ROUTE}</div>',
         unsafe_allow_html=True)
@@ -65,8 +65,8 @@ def findings(items: list[str], title: str = "Key findings") -> None:
         return
     lis = []
     for i, text_md in enumerate(items, 1):
-        safe = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html.escape(text_md))
-        lis.append(f'<li style="--i:{i}"><span class="cb-find-n">{i}</span><span>{safe}</span></li>')
+        safe = html.escape(text_md.replace("**", ""))
+        lis.append(f'<li style="--i:{i}">{safe}</li>')
     st.markdown(f'<section class="cb-findings" aria-label="{html.escape(title)}">'
-                f'<div class="cb-findings-title">{html.escape(title)}</div><ol>{"".join(lis)}</ol></section>',
+                f'<div class="cb-findings-title">{html.escape(title)}</div><ul>{"".join(lis)}</ul></section>',
                 unsafe_allow_html=True)

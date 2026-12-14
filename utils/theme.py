@@ -27,7 +27,7 @@ THEMES = ("dark", "light")
 # NOT green/red, which fail colour-blind separation. Every chart also labels its series.
 TOKENS = {
     "dark": {
-        "bg": "#0b0f17", "bg_glow_1": "rgba(245,165,36,0.035)", "bg_glow_2": "rgba(51,140,237,0.03)",
+        "bg": "#0b0f17", "bg_glow_1": "transparent", "bg_glow_2": "transparent",
         "surface": "#131925", "surface_solid": "#161b26", "surface_2": "rgba(255,255,255,0.03)",
         "sidebar": "rgba(14,19,29,0.92)", "border": "rgba(255,255,255,0.06)", "border_strong": "rgba(255,255,255,0.12)",
         "text": "#e8ecf3", "text_2": "#9aa4b5", "text_3": "#6b7486",
@@ -44,7 +44,7 @@ TOKENS = {
         "good_text": "#53c556", "bad_text": "#ff8a80", "warn_text": "#ffc15e",
     },
     "light": {
-        "bg": "#f4f6fa", "bg_glow_1": "rgba(245,165,36,0.05)", "bg_glow_2": "rgba(37,125,224,0.03)",
+        "bg": "#f4f6fa", "bg_glow_1": "transparent", "bg_glow_2": "transparent",
         "surface": "#ffffff", "surface_solid": "#ffffff", "surface_2": "rgba(15,23,42,0.025)",
         "sidebar": "rgba(255,255,255,0.86)", "border": "rgba(15,23,42,0.08)", "border_strong": "rgba(15,23,42,0.16)",
         "text": "#0f172a", "text_2": "#5b6576", "text_3": "#8a93a3",

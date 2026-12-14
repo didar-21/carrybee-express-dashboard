@@ -33,8 +33,8 @@ def render_toolbar() -> None:
                 detail = html.escape(f'{status["database"]} · {status["version"]}', quote=True)
                 st.markdown(
                     f'<div class="cb-status" title="{detail}"><span class="cb-dot ok"></span>'
-                    f'<span>Live · {html.escape(status["provider"])}</span>'
-                    f'<span class="cb-meta">· updated {fmt_dt(last_refresh())} · read-only, fictitious data</span></div>',
+                    f'<span>{html.escape(status["provider"])}, updated {fmt_dt(last_refresh())}.</span>'
+                    f'<span class="cb-meta">Read-only. The data is fictitious.</span></div>',
                     unsafe_allow_html=True)
             else:
                 st.markdown(

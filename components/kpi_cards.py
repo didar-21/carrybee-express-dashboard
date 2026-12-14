@@ -120,16 +120,14 @@ def hero_kpi_html(label: str, color: str, detail: str, help_text: str, index: in
     if not meter:   # keep the tear line level with tiles that have a bar
         meter = '<div class="cb-meter cb-meter-blank" aria-hidden="true"></div>'
     hint = html.escape(help_text, quote=True)
-    spark_html = f'<div class="cb-hero-spark">{spark}<span>Weekly</span></div>' if spark else ""
-    tag_html = f'<span class="cb-hero-tag">{html.escape(tag)}</span>' if tag else ""
+    spark_html = f'<div class="cb-hero-spark">{spark}<span>by week</span></div>' if spark else ""
     return (f'<div class="cb-hero" style="--i:{index};--tone:{color}">'
-            f'<div class="cb-hero-top"><div><div class="cb-hero-code">CB-{index + 1:02d}{tag_html}</div>'
-            f'<div class="cb-hero-label">{html.escape(label)}'
-            f'<span class="cb-info" title="{hint}" aria-label="{hint}">i</span></div></div>{spark_html}</div>'
+            f'<div class="cb-hero-top"><div><div class="cb-hero-code">CB-{index + 1:02d}</div>'
+            f'<div class="cb-hero-label"><span class="cb-def" title="{hint}" tabindex="0">{html.escape(label)}</span>'
+            f'</div></div>{spark_html}</div>'
             f'<div class="cb-hero-value"{count}>{html.escape(value)}</div>{meter}'
             f'<div class="cb-hero-tear" aria-hidden="true"></div>'
-            f'<div class="cb-hero-foot"><div class="cb-hero-detail">{detail}</div>'
-            f'<span class="cb-barcode" aria-hidden="true"></span></div></div>')
+            f'<div class="cb-hero-foot"><div class="cb-hero-detail">{detail}</div></div></div>')
 
 
 def hero_row(items: list[dict]) -> None:
@@ -147,12 +145,7 @@ def stat_strip(items: list[dict], key: str = "s") -> None:
     for i, it in enumerate(items):
         dot = f'<span class="cb-strip-dot" style="background:{it["color"]}"></span>' if it.get("color") else ""
         hint = html.escape(it.get("help", ""), quote=True)
-        spec = count_spec(it["value"])
-        count = ""
-        if spec is not None:
-            num, dec, suffix = spec
-            count = (f' data-cb-count="{num:.6f}" data-cb-dec="{dec}" data-cb-suffix="{html.escape(suffix)}" '
-                     f'data-cb-key="strip_{key}_{i}" data-cb-delay="{340 + 50 * i}"')
+        count = ""   # plain numbers: only the headline tiles count up
         cells.append(f'<div class="cb-strip-cell" title="{hint}"><div class="cb-strip-label">{dot}'
                      f'{html.escape(it["label"])}</div><div class="cb-strip-value"{count}>'
                      f'{html.escape(it["value"])}</div></div>')

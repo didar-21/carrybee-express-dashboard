@@ -13,8 +13,8 @@ from utils.calculations import daily_summary, group_performance, kpis
 from utils.formatting import fmt_hours, fmt_int, fmt_pct
 from utils.theme import status_colors, tokens
 
-page_header("Network pulse", "Where did every parcel end up?",
-            "Delivered, sent back or lost, and how many arrived later than promised.")
+page_header("", "Delivery overview",
+            "Outcome and SLA for every order, dated by the day it closed.")
 data = require("facts")
 facts = data["facts"]
 flt = filter_bar(facts, key="ov")
@@ -45,19 +45,19 @@ def _spark(col: str, color: str, what: str) -> str:
 
 
 hero_row([
-    dict(label="Reached the customer", frac=k["success_rate"], color=t["delivered"], key="h_success", tag="Success",
-         detail=f"<b>{fmt_int(k['delivered'])}</b> of {fmt_int(n)} parcels handed over",
+    dict(label="Delivered", frac=k["success_rate"], color=t["delivered"], key="h_success", tag="Success",
+         detail=f"{fmt_int(k['delivered'])} of {fmt_int(n)} orders",
          meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "m_success", "Delivered orders", 260),
          spark=_spark("delivered", t["delivered"], "delivery success rate"),
          help_text="Delivered orders ÷ all orders (order_status = Delivery). Higher is better."),
-    dict(label="Sent back to merchant", frac=k["return_rate"], color=t["returned"], key="h_return", tag="Return",
-         detail=f"<b>{fmt_int(k['returned'])}</b> came back · {fmt_pct(k['daily_avg_return_ratio'])} on a typical day",
+    dict(label="Returned", frac=k["return_rate"], color=t["returned"], key="h_return", tag="Return",
+         detail=f"{fmt_int(k['returned'])} orders, daily average {fmt_pct(k['daily_avg_return_ratio'])}",
          meter=kpi_meter(k["returned"], n, "var(--cb-returned)", "m_return", "Returned orders", 330),
          spark=_spark("returned", t["returned"], "return rate"),
          help_text="Returned orders ÷ all orders (order_status = Return). Daily average = mean of each "
                    "day's returns ÷ orders closed that day. Lower is better."),
-    dict(label="Arrived late", frac=k["sla_breach_rate"], color=t["breach"], key="h_breach", tag="SLA",
-         detail=f"<b>{fmt_int(k['sla_breaches'])}</b> parcels missed the 24 h / 48 h promise",
+    dict(label="Late (SLA breach)", frac=k["sla_breach_rate"], color=t["breach"], key="h_breach", tag="SLA",
+         detail=f"{fmt_int(k['sla_breaches'])} orders over 24 h (same city) or 48 h",
          meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "m_breach", "Orders that breached their SLA", 400),
          spark=_spark("breaches", t["breach"], "SLA breach rate"),
          help_text="Orders whose aging exceeded the SLA (24 h same city, 48 h outside city) ÷ all orders, "
@@ -65,14 +65,14 @@ hero_row([
 ])
 
 stat_strip([
-    dict(label="Parcels", value=fmt_int(n), help="Distinct orders closed in the selected period"),
+    dict(label="Orders", value=fmt_int(n), help="Distinct orders closed in the selected period"),
     dict(label="Delivered", value=fmt_int(k["delivered"]), color=sc["Delivery"], help="order_status = Delivery"),
     dict(label="Returned", value=fmt_int(k["returned"]), color=sc["Return"], help="order_status = Return"),
     dict(label="Lost", value=fmt_int(k["lost"]), color=sc["Lost"],
-         help=f"order_status = Lost · {fmt_pct(k['lost_rate'])} of orders"),
+         help=f"order_status = Lost, {fmt_pct(k['lost_rate'])} of orders"),
     dict(label="Late", value=fmt_int(k["sla_breaches"]), color=t["breach"],
          help="Aging > 24 h same city / 48 h outside city"),
-    dict(label="Door to door", value=fmt_hours(k["avg_aging_hours"]),
+    dict(label="Avg aging", value=fmt_hours(k["avg_aging_hours"]),
          help="Mean hours from pickup to the final outcome"),
 ])
 
@@ -86,9 +86,9 @@ def _findings() -> list[str]:
         worse, better = ("Outside-city", "same-city") if out_c >= same else ("Same-city", "outside-city")
         hi, lo = max(same, out_c), min(same, out_c)
         if hi - lo >= 0.01:
-            out.append(f"{worse} orders breach their SLA more often: **{fmt_pct(hi)}** vs {fmt_pct(lo)} for {better}.")
+            out.append(f"{worse} orders breach the SLA more often than {better} orders: {fmt_pct(hi)} against {fmt_pct(lo)}.")
         else:
-            out.append(f"About **{fmt_pct(k['sla_breach_rate'])}** of orders miss their SLA, at a similar rate "
+            out.append(f"{fmt_pct(k['sla_breach_rate'])} of orders breach the SLA, at a similar rate "
                        f"for same-city ({fmt_pct(same)}) and outside-city ({fmt_pct(out_c)}) routes.")
     cities = group_performance(view, "delivery_city")
     cities = cities[cities["orders"] >= 20]
@@ -98,33 +98,33 @@ def _findings() -> list[str]:
         close = ranked[ranked["return_rate"] >= w["return_rate"] - 0.005].head(3)   # near-ties within 0.5 pt
         if len(close) > 1:
             names = ", ".join(close["delivery_city"].iloc[:-1]) + f" and {close['delivery_city'].iloc[-1]}"
-            out.append(f"Returns are highest in **{names}**, each near **{fmt_pct(w['return_rate'])}** "
-                       f"against {fmt_pct(k['return_rate'])} overall (cities with 20+ orders).")
+            out.append(f"Among cities with 20 or more orders, {names} have the highest return rates, about "
+                       f"{fmt_pct(w['return_rate'])} each ({fmt_pct(k['return_rate'])} overall).")
         else:
-            out.append(f"**{w['delivery_city']}** has the highest return rate: **{fmt_pct(w['return_rate'])}** "
+            out.append(f"{w['delivery_city']} has the highest return rate, {fmt_pct(w['return_rate'])} "
                        f"({fmt_int(w['returned'])} of {fmt_int(w['orders'])}), against "
                        f"{fmt_pct(k['return_rate'])} overall.")
     if len(wk) >= 2:
         rate = wk["delivered"] / wk["orders"]
         lo_w, hi_w = rate.idxmin(), rate.idxmax()
-        out.append(f"Weekly delivery success ranged from **{fmt_pct(rate.min())}** (week of {lo_w:%d %b}) "
-                   f"to **{fmt_pct(rate.max())}** (week of {hi_w:%d %b}).")
+        out.append(f"Weekly success rate ranged from {fmt_pct(rate.min())} (week of {lo_w:%d %b}) "
+                   f"to {fmt_pct(rate.max())} (week of {hi_w:%d %b}).")
     return out
 
 
-findings(_findings(), title="What stands out")
+findings(_findings(), title="Notes")
 st.write("")
 
 # Parts of the whole: the final-status mix, and the SLA breach share for each route type.
-with card("mix", "How the parcels ended, and who ran late",
-          "Hover a bar for counts. Promise: 24 h inside a city, 48 h between cities."):
+with card("mix", "Outcomes and late orders by route",
+          "SLA is 24 h within a city and 48 h between cities. Hover for counts."):
     outcome_sla_panel(view, "ov")
 st.write("")
 
 daily = daily_summary(view)
 c1, c2 = st.columns([1, 1.6], gap="medium")
 with c1:
-    with card("status", "Final outcome", "Click a bar to focus the whole page on that outcome"):
+    with card("status", "Final status", "Click a bar to filter the page"):
         clicked = charts.show(charts.status_bars(view), "ov_status", height=250, clickable=True)
         # Act only on a new click: Plotly keeps its selection across reruns, and a stale
         # selection must not re-apply a filter the user has just reset.
@@ -135,24 +135,24 @@ with c1:
                 set_filter("statuses", sel)
                 st.rerun()
 with c2:
-    with card("daily", "Parcels closed each day", "Counted on the day the outcome happened"):
+    with card("daily", "Orders closed per day", ""):
         charts.show(charts.daily_orders(daily), "ov_daily", height=250)
 
 c1, c2 = st.columns(2, gap="medium")
 with c1:
-    with card("outcomes", "Delivered and returned, day by day", "Split by outcome"):
+    with card("outcomes", "Delivered and returned per day", ""):
         charts.show(charts.daily_outcomes(daily), "ov_outcomes", height=290)
 with c2:
-    with card("rr", "Share sent back each day", "Returns ÷ parcels closed that day · dashed line = typical day"):
+    with card("rr", "Daily return ratio", "Returns ÷ orders closed that day. The dashed line is the mean."):
         charts.show(charts.daily_return_ratio(daily, k["daily_avg_return_ratio"]), "ov_rr", height=290)
 
 c1, c2 = st.columns([1.15, 1], gap="medium")
 with c1:
-    with card("routes", "Route map: from → to", "Parcels on every city pair · the diagonal stays inside one city"):
+    with card("routes", "Pickup city to delivery city", "Orders per city pair. The diagonal is same-city."):
         charts.show(charts.route_heatmap(route_matrix(view)), "ov_routes", height=420)
 with c2:
-    with card("perf", "Week by week",
-              "Success and late share per week · weeks under 10 parcels are left out"):
+    with card("perf", "Weekly success and SLA breach rate",
+              "Weeks with fewer than 10 orders are left out."):
         charts.show(charts.weekly_performance(view), "ov_perf", height=420)
         busy = daily[daily["orders"] >= 5]
         best = busy.loc[busy["return_ratio"].idxmax()] if len(busy) else None
@@ -160,7 +160,7 @@ with c2:
             insight(f"Highest daily return ratio (days with ≥ 5 orders): **{fmt_pct(best['return_ratio'])}** on "
                     f"{best['closure_date']:%d %b %Y} ({int(best['returned'])} of {int(best['orders'])} orders).")
 
-with card("recent", "Latest closed parcels", "The 15 newest outcomes in this view"):
+with card("recent", "Most recent orders", "The last 15 to close"):
     recent = view.sort_values("order_delivery_date", ascending=False).head(15)
     table = recent[["order_id", "order_status", "customer_name", "delivery_man_name", "pickup_city", "delivery_city",
                     "order_pickup_date", "order_delivery_date", "aging_hours", "sla_hours", "sla_breached"]].copy()

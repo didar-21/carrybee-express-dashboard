@@ -22,8 +22,8 @@ def _run_cached(sql: str) -> pd.DataFrame:
 
 
 questions = load_questions()
-page_header("SQL answers", "Six questions, answered live",
-            "Each answer comes from running the query shown, right now, against PostgreSQL.", chip="Read-only · SELECT only")
+page_header("", "SQL answers, Q1 to Q6",
+            "Each result below comes from running the query shown against PostgreSQL.", chip="Read-only, SELECT only")
 
 # ---------------------------------------------------------------- run everything once
 results: dict[str, dict[str, pd.DataFrame]] = {}
@@ -64,25 +64,24 @@ _succ = _get("Q1", "q1a", "delivery_success_rate_pct")
 _q5 = len(results["Q5"].get("q5", []))
 _cc, _cc_ret = _get("Q6", "q6b", "city_change_orders"), _get("Q6", "q6b", "returned_orders")
 hero_row([
-    dict(label="Queries answered live", value=f"{n_ok}/{n_parts}", color=t["good_text"], key="sq_h1", tag="Run",
+    dict(label="Query parts run", value=f"{n_ok}/{n_parts}", color=t["good_text"], key="sq_h1", tag="Run",
          meter=meter_html(n_ok / n_parts if n_parts else 0, "var(--cb-good-text)", "sq_ok", "Query parts that ran"),
-         detail="Each one runs inside a read-only transaction",
+         detail="All in read-only transactions",
          help_text="Query parts (Q1A, Q1B …) that ran without error in this session."),
-    dict(label="Q1 · delivery success", value=f"{_succ}%" if _succ is not None else "–", color=t["delivered"],
-         key="sq_h2", tag="Q1A", detail="Delivered ÷ all orders, straight from SQL",
+    dict(label="Q1A success rate", value=f"{_succ}%" if _succ is not None else "–", color=t["delivered"],
+         key="sq_h2", tag="Q1A", detail="Delivered ÷ all orders",
          help_text="delivery_success_rate_pct from the Q1A query."),
-    dict(label="Q5 · riders flagged", value=str(_q5), color=t["breach"], key="sq_h3", tag="Q5",
+    dict(label="Q5 riders", value=str(_q5), color=t["breach"], key="sq_h3", tag="Q5",
          detail="Tenure over 30 days and return ratio over 20%",
          help_text="Rows returned by the Q5 query."),
 ])
-_f = [f"**{n_ok} of {n_parts}** query parts ran successfully against the live database."]
+_f = [f"{n_ok} of {n_parts} query parts ran without errors."]
 if _cc is not None and _cc_ret is not None and int(_cc):
-    _f.append(f"Q6: **{_cc}** parcels changed city and **{_cc_ret}** of them were ultimately returned "
+    _f.append(f"Q6: {_cc} orders had a city change and {_cc_ret} of them were returned "
               f"(**{int(_cc_ret) / int(_cc):.0%}**).")
-_f.append("Open any tab below to read, copy or download the exact SQL behind each answer.")
-findings(_f, title="What stands out")
+findings(_f, title="Notes")
 st.write("")
-with card("summary", "All answers on one sheet", "Read straight from the query results below"):
+with card("summary", "Summary", "Taken from the query results below"):
     st.dataframe(summary, hide_index=True, width="stretch", key="sql_summary")
 if errors:
     st.error("Some queries failed: " + "; ".join(f"{k} – {v}" for k, v in errors.items()))

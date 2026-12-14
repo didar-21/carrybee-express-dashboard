@@ -41,16 +41,16 @@ inject_css()
 apply_plotly_defaults()
 
 PAGES = [
-    st.Page("views/overview.py", title="Pulse", icon=":material/monitor_heart:", url_path="overview", default=True),
+    st.Page("views/overview.py", title="Overview", icon=":material/dashboard:", url_path="overview", default=True),
     st.Page("views/city_performance.py", title="Cities", icon=":material/location_city:",
             url_path="city-performance"),
     st.Page("views/delivery_man_performance.py", title="Riders", icon=":material/two_wheeler:",
             url_path="delivery-men"),
-    st.Page("views/order_analysis.py", title="Order finder", icon=":material/manage_search:", url_path="orders"),
-    st.Page("views/city_change_analysis.py", title="Re-routed", icon=":material/alt_route:",
+    st.Page("views/order_analysis.py", title="Order lookup", icon=":material/manage_search:", url_path="orders"),
+    st.Page("views/city_change_analysis.py", title="City changes", icon=":material/alt_route:",
             url_path="city-change"),
     st.Page("views/sql_assessment.py", title="SQL answers", icon=":material/database:", url_path="sql-assessment"),
-    st.Page("views/data_quality.py", title="Data & method", icon=":material/verified:", url_path="data-quality"),
+    st.Page("views/data_quality.py", title="Data checks", icon=":material/verified:", url_path="data-quality"),
 ]
 
 render_branding()
