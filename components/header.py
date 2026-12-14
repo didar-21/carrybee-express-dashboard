@@ -26,7 +26,7 @@ def page_header(eyebrow: str, title: str, subtitle: str = "", chip: str = "") ->
         f'<div class="cb-header"><div>'
         + (f'<div class="cb-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else '') +
         f'<h1 class="cb-title">{html.escape(title)}</h1>'
-        f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html or _ROUTE}</div>',
+        f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html}</div>',
         unsafe_allow_html=True)
 
 
@@ -44,8 +44,7 @@ def card(key: str, title: str = "", subtitle: str = ""):
 def insight(text_md: str) -> None:
     """A highlighted interpretation line. Accepts **bold** markdown."""
     import re
-    safe = html.escape(text_md)
-    safe = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", safe)
+    safe = html.escape(text_md.replace("**", ""))
     safe = re.sub(r"`(.+?)`", r"<code>\1</code>", safe)
     st.markdown(f'<div class="cb-insight">{safe}</div>', unsafe_allow_html=True)
 

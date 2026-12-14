@@ -122,7 +122,7 @@ def hero_kpi_html(label: str, color: str, detail: str, help_text: str, index: in
     hint = html.escape(help_text, quote=True)
     spark_html = f'<div class="cb-hero-spark">{spark}<span>by week</span></div>' if spark else ""
     return (f'<div class="cb-hero" style="--i:{index};--tone:{color}">'
-            f'<div class="cb-hero-top"><div><div class="cb-hero-code">CB-{index + 1:02d}</div>'
+            f'<div class="cb-hero-top"><div>'
             f'<div class="cb-hero-label"><span class="cb-def" title="{hint}" tabindex="0">{html.escape(label)}</span>'
             f'</div></div>{spark_html}</div>'
             f'<div class="cb-hero-value"{count}>{html.escape(value)}</div>{meter}'

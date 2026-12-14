@@ -106,8 +106,7 @@ with card("rank", "City ranking", "By success rate. Ties go to the city with mor
         "sla_breach_rate": st.column_config.ProgressColumn("SLA breach rate", format="percent", min_value=0,
                                                            max_value=1, help="Breaches ÷ all orders in the city"),
         "avg_aging_hours": st.column_config.NumberColumn("Avg aging (h)", format="%.1f")})
-    note("No geographic map is shown: the dataset has no coordinates, and placing cities by guessed "
-         "positions would add precision the data does not have.")
+    note("There is no map because the dataset has no coordinates.")
 
 # ---------------------------------------------------------------- drill-down
 st.write("")

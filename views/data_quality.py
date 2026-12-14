@@ -89,22 +89,22 @@ with c2:
         st.dataframe(pd.DataFrame(rows, columns=["Item", "Value"]), hide_index=True, width="stretch", key="dq_conn")
         st.caption("Credentials are never displayed. The app connects with DATABASE_URL from Streamlit Secrets.")
 
-note("<b>Notes explained.</b> 22 orders were picked up before the assigned rider's joining_date (check 18). "
+note("About the note: 22 orders were picked up before the assigned rider's joining_date (check 18). "
      "The data is used as recorded; it affects how tenure in Q5 should be read, not the counts.")
 
 st.write("")
 t1, t2, t3, t4 = st.tabs(["Methodology", "KPI definitions", "SLA & business rules", "Technology"])
 with t1:
     st.markdown("""
-1. **Audit** – the four Excel files were profiled in pandas (`python -m database.audit` → `docs/AUDIT_REPORT.md`):
+1. Audit: the four Excel files were profiled in pandas (`python -m database.audit` → `docs/AUDIT_REPORT.md`):
    types, missing values, duplicates, keys, foreign keys, statuses, date order, address structure, City Change events.
-2. **Load** – `python -m database.import_data` validates the files, then loads `customers → delivery_men → orders →
-   order_logs` with COPY in **one transaction**, verifies row counts and foreign keys, and records a file hash so the
+2. Load: `python -m database.import_data` validates the files, then loads `customers → delivery_men → orders →
+   order_logs` with COPY in one transaction, verifies row counts and foreign keys, and records a file hash so the
    same data is never imported twice.
-3. **Model** – raw tables keep the source columns and values. Two views add derived fields:
+3. Model: raw tables keep the source columns and values. Two views add derived fields:
    `vw_city_change_events` (one parsed City Change per order) and `vw_order_facts` (one row per order with aging,
    SLA and City Change flags).
-4. **Analyse** – the six assessment queries (`sql/`) run on the raw tables; dashboard pages use `vw_order_facts`
+4. Analyse: the six assessment queries (`sql/`) run on the raw tables; dashboard pages use `vw_order_facts`
    and the same rules in `utils/calculations.py`. Automated tests check both paths return identical numbers.
 """)
 with t2:

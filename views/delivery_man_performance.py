@@ -104,8 +104,8 @@ with c2:
                                           flag_col="q5_flag", flag_name="Q5 flagged", y_threshold=0.20,
                                           x_threshold=30), "dm_tenure", height=380)
 corr = active[["tenure_days", "return_ratio"]].corr().iloc[0, 1] if len(active) > 2 else float("nan")
-note(f"Tenure is context, not a quality score. Across active riders the correlation between tenure and return "
-     f"ratio is <b>{corr:+.2f}</b>, so longer service alone does not indicate better or worse performance. "
+note(f"Across active riders the correlation between tenure and return ratio is {corr:+.2f}, "
+     f"so tenure on its own says little about performance. "
      "22 orders in the data were picked up before their rider's joining_date; they are kept as recorded.")
 
 st.write("")
