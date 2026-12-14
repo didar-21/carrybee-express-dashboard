@@ -96,10 +96,11 @@ def sparkline_svg(values: list[float], color: str, title: str, width: int = 92, 
     t = html.escape(title, quote=True)
     return (f'<svg class="cb-spark" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'role="img" aria-label="{t}"><title>{t}</title>'
-            f'<polygon points="{area}" fill="{color}" opacity="0.12"/>'
-            f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2" '
-            f'stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<circle cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="3" fill="{color}"/></svg>')
+            f'<polygon class="cb-spark-area" points="{area}" fill="{color}"/>'
+            f'<polyline class="cb-spark-line" pathLength="1" points="{pts}" fill="none" stroke="{color}" '
+            f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<circle class="cb-spark-ping" cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="3" fill="{color}"/>'
+            f'<circle class="cb-spark-end" cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="3" fill="{color}"/></svg>')
 
 
 def hero_kpi_html(label: str, frac: float, color: str, detail: str, meter: str, spark: str,

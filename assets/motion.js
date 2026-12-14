@@ -45,6 +45,18 @@
     charts();
   }
 
+  /* ---------- hero tiles: a soft spotlight that follows the cursor (CSS reads --mx/--my) ---------- */
+  if (!S.spot) {
+    S.spot = true;
+    D.addEventListener("pointermove", function (e) {
+      var el = e.target && e.target.closest ? e.target.closest(".cb-hero") : null;
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", (e.clientX - r.left) + "px");
+      el.style.setProperty("--my", (e.clientY - r.top) + "px");
+    }, { passive: true });
+  }
+
   /* ---------- KPI numbers ---------- */
   function counts() {
     D.querySelectorAll("[data-cb-count]").forEach(function (el) {

@@ -86,14 +86,14 @@ with sync_playwright() as p:
     check("reset after a chart click stays reset", caption(pg) == 700 and exceptions(pg) == 0)
 
     # Theme switch
-    pg.locator('[data-testid="stSidebar"]').get_by_text("Light", exact=True).click()
+    pg.locator('.st-key-toolbar').get_by_text("Light", exact=True).click()
     settle(pg, 3)
     settle(pg, 2)
     bg = pg.evaluate("getComputedStyle(document.querySelector('.stApp')).backgroundColor")
     check("theme switch to Light", "theme=light" in pg.url and "244, 246, 250" in bg, f"{pg.url} bg={bg}")
     grid_bg = pg.evaluate("() => { const s = localStorage; return Object.keys(s).filter(k => k.startsWith('stActiveTheme')).map(k => s[k]); }")
     check("native Streamlit theme stored as Light", all(v == '"Light"' for v in grid_bg) and len(grid_bg) > 0, str(grid_bg[:3]))
-    pg.locator('[data-testid="stSidebar"]').get_by_text("Dark", exact=True).click()
+    pg.locator('.st-key-toolbar').get_by_text("Dark", exact=True).click()
     settle(pg, 3)
     settle(pg, 2)
     check("theme switch back to Dark", "theme=dark" in pg.url)

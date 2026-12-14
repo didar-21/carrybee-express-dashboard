@@ -30,11 +30,11 @@ _reload_changed_code()
 
 from components.motion import inject_motion  # noqa: E402  (imports follow the reload check)
 from config.settings import APP_TITLE, ASSETS_DIR  # noqa: E402
-from components.sidebar import render_branding, render_sidebar_controls  # noqa: E402
+from components.sidebar import render_branding, render_toolbar  # noqa: E402
 from utils.theme import apply_plotly_defaults, current_theme, inject_css, sync_native_theme  # noqa: E402
 
 st.set_page_config(page_title=APP_TITLE, page_icon=str(ASSETS_DIR / "logo_mark.svg"), layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="collapsed")
 
 current_theme()
 inject_css()
@@ -54,8 +54,8 @@ PAGES = [
 ]
 
 render_branding()
-page = st.navigation(PAGES, position="sidebar", expanded=True)
-render_sidebar_controls()
+page = st.navigation(PAGES, position="top")
+render_toolbar()
 sync_native_theme([p.url_path for p in PAGES], page.url_path)
 inject_motion()
 page.run()
