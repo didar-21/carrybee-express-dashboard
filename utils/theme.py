@@ -35,6 +35,7 @@ TOKENS = {
         "shadow": "0 1px 2px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.28)",
         "shadow_hover": "0 2px 4px rgba(0,0,0,0.45), 0 18px 40px -8px rgba(0,0,0,0.55)",
         "track": "rgba(255,255,255,0.07)", "shimmer": "rgba(255,255,255,0.06)",
+        "scrim": "rgba(4,7,12,0.62)", "shadow_modal": "0 24px 70px -12px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06)",
         "grid": "#262d3b", "axis": "#3a4354",
         "series": ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
         "delivered": "#338ced", "returned": "#e76624", "lost": "#00a888",
@@ -51,6 +52,7 @@ TOKENS = {
         "shadow": "0 1px 2px rgba(15,23,42,0.06), 0 8px 24px rgba(15,23,42,0.06)",
         "shadow_hover": "0 2px 4px rgba(15,23,42,0.06), 0 18px 40px -10px rgba(15,23,42,0.18)",
         "track": "rgba(15,23,42,0.07)", "shimmer": "rgba(255,255,255,0.75)",
+        "scrim": "rgba(15,23,42,0.34)", "shadow_modal": "0 24px 70px -12px rgba(15,23,42,0.35), 0 0 0 1px rgba(15,23,42,0.06)",
         "grid": "#e8ebf0", "axis": "#c5cbd6",
         "series": ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
         "delivered": "#257de0", "returned": "#f47230", "lost": "#00b894",
@@ -89,7 +91,7 @@ def status_colors() -> dict:
 def inject_css() -> None:
     t = tokens()
     variables = "\n".join(f"  --cb-{k.replace('_', '-')}: {v};" for k, v in t.items() if isinstance(v, str))
-    css = "\n".join((ASSETS_DIR / name).read_text(encoding="utf-8") for name in ("styles.css", "motion.css"))
+    css = "\n".join((ASSETS_DIR / name).read_text(encoding="utf-8") for name in ("styles.css", "motion.css", "section_expand.css"))
     st.html(f"<style>:root {{\n{variables}\n  --cb-font: {FONT_STACK};\n}}\n{css}</style>")
 
 

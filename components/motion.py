@@ -1,5 +1,6 @@
-"""App-wide motion layer: the script in assets/motion.js, injected once per run from app.py.
-(Its stylesheet, assets/motion.css, is loaded with the global CSS by utils.theme.inject_css.)
+"""App-wide motion layer: the scripts in assets/motion.js and assets/section_expand.js (open any graph
+section as a large centred panel, client side only), injected once per run from app.py. (Their stylesheets,
+assets/motion.css and assets/section_expand.css, are loaded with the global CSS by utils.theme.inject_css.)
 
 The injected content is constant (no data, no user input), so Streamlit keeps the same element
 across reruns and page changes and the script is not re-executed by unrelated interactions. It
@@ -16,7 +17,7 @@ from config.settings import ASSETS_DIR
 
 @lru_cache(maxsize=1)
 def _script() -> str:
-    return (ASSETS_DIR / "motion.js").read_text(encoding="utf-8")
+    return "\n".join((ASSETS_DIR / name).read_text(encoding="utf-8") for name in ("motion.js", "section_expand.js"))
 
 
 def inject_motion() -> None:

@@ -25,6 +25,8 @@ Dark and Light themes are available from the sidebar.
 
 Motion and interaction are the same on every page (`assets/motion.css`, `assets/motion.js`): KPI numbers count up and land on the exact server value, cards and charts enter with a short stagger, and bars and numbers move from their previous value when a filter changes. Unrelated reruns replay nothing. Every progress bar is a real share of a real whole (num of den, clamped to 0–100 %, zero denominators drawn empty) and its tooltip states the count. Cards, buttons, inputs, tabs, meters and code blocks have hover and focus states. Plotly's own hover, zoom and selection are untouched. With `prefers-reduced-motion` nothing animates.
 
+Every section that holds a graph (a chart, an outcome bar or progress meters) has an expand button in its top-right corner (`assets/section_expand.js` / `.css`; new sections get it automatically). It opens the whole section (title, description, every chart, legends, meters and notes) as a large centred panel over a dimmed, blurred dashboard. It is the live section itself, not a copy, so tooltips, zoom, pan, reset, legend toggles and click-to-filter work as on the page and the charts are redrawn at the panel size. Opening and closing send nothing to the server (no rerun). Close it with the × button, Esc or a click on the background, and the section goes back to its place on the page. Works in both themes and on phone screens. Check: `PYTHONUTF8=1 python tests/e2e_section_expand.py <app url>`.
+
 ## Key results (all computed live; see `docs/VALIDATION_REPORT.md`)
 
 | Question | Answer |

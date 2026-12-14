@@ -1,0 +1,76 @@
+/* CarryBee section expand: expand button on every graph section, the section opened as a large centred
+   panel over a dimmed, blurred dashboard (assets/section_expand.js). Colours are the --cb-* theme variables. */
+
+/* ---------- expand button, top-right corner of the section ---------- */
+[class*="st-key-card_"]:has(> .cb-sxbtn) { position: relative; }
+[class*="st-key-card_"]:has(> .cb-sxbtn) .cb-card-title,
+[class*="st-key-card_"]:has(> .cb-sxbtn) .cb-card-sub { padding-right: 42px; }
+.cb-sxbtn, .cb-sx-close {
+  position: absolute; top: 12px; right: 12px; z-index: 3;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; margin: 0; cursor: pointer;
+  border-radius: 9px; border: 1px solid var(--cb-border-strong);
+  background: var(--cb-surface-solid); color: var(--cb-text-2); box-shadow: var(--cb-shadow);
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease, transform .25s var(--cb-ease, ease);
+}
+.cb-sxbtn svg, .cb-sx-close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.1;
+  stroke-linecap: round; stroke-linejoin: round; }
+.cb-sxbtn:hover, .cb-sx-close:hover { color: var(--cb-accent-text); border-color: var(--cb-accent); background: var(--cb-accent-soft); }
+.cb-sxbtn:hover { transform: translateY(-1px); }
+.cb-sxbtn:active { transform: scale(.95); }
+.cb-sxbtn:focus-visible, .cb-sx-close:focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+
+/* ---------- the open section ---------- */
+@keyframes cb-sx-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cb-sx-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.cb-sx-backdrop {
+  position: fixed; inset: 0; z-index: 1000100;             /* above Streamlit's header and sidebar */
+  background: var(--cb-scrim);
+  backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+  animation: cb-sx-fade-in .3s ease both;
+}
+.cb-sx-backdrop[data-closing] { animation: cb-sx-fade-out .28s ease both; }
+html.cb-sx-on { overscroll-behavior: none; }
+.cb-sx-spacer { flex: none; }
+
+/* The section's Streamlit wrapper becomes the panel: Streamlit measures chart widths on it, so the
+   charts are redrawn at the panel width. The card fills it. */
+[data-cb-sx-holder] {
+  position: fixed !important; inset: 0 !important; margin: auto !important; z-index: 1000101 !important;
+  width: min(1480px, calc(100vw - 48px)) !important; max-width: none !important;
+  height: fit-content !important; max-height: calc(100vh - 48px) !important;
+  display: flex !important; flex-direction: column;
+}
+[data-cb-sx-holder]:has(> [data-cb-sx-fill]) { height: calc(100vh - 48px) !important; }
+[class*="st-key-card_"][data-cb-sx="open"] {
+  flex: 1 1 auto; width: 100% !important; max-height: 100% !important; min-height: 0;
+  overflow: auto !important; overscroll-behavior: contain;
+  padding: 22px 26px 18px !important;
+  background: var(--cb-surface-solid) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--cb-border-strong) !important; border-radius: 18px !important;
+  box-shadow: var(--cb-shadow-modal) !important;
+  transition: none !important;
+}
+/* a chart's element box follows the chart height set by section_expand.js */
+[class*="st-key-card_"][data-cb-sx="open"] [data-testid="stElementContainer"]:has(.stPlotlyChart),
+[class*="st-key-card_"][data-cb-sx="open"] [data-testid="stFullScreenFrame"]:has(.stPlotlyChart) { height: auto !important; flex-basis: auto !important; }
+[class*="st-key-card_"][data-cb-sx="open"] > .cb-sxbtn { display: none; }
+[class*="st-key-card_"][data-cb-sx="open"] > * { flex-shrink: 0 !important; }   /* content keeps its size; the panel scrolls */
+[class*="st-key-card_"][data-cb-sx="open"] .cb-card-title { font-size: 18px; padding-right: 48px; }
+[class*="st-key-card_"][data-cb-sx="open"] .cb-card-sub { font-size: 13px; padding-right: 48px; }
+.cb-sx-close { top: 16px; right: 16px; width: 36px; height: 36px; position: absolute; }
+.cb-sx-close:hover { transform: rotate(90deg); }
+
+@media (max-width: 640px) {
+  [data-cb-sx-holder] { width: calc(100vw - 16px) !important; max-height: calc(100vh - 16px) !important; }
+  [data-cb-sx-holder]:has(> [data-cb-sx-fill]) { height: calc(100vh - 16px) !important; }
+  [class*="st-key-card_"][data-cb-sx="open"] { padding: 16px 12px 12px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-sx-backdrop, .cb-sx-backdrop[data-closing] { animation: none !important; }
+  .cb-sxbtn, .cb-sx-close { transition: none !important; }
+  .cb-sxbtn:hover, .cb-sx-close:hover { transform: none !important; }
+}
+@media print { .cb-sxbtn, .cb-sx-close, .cb-sx-backdrop { display: none !important; } }
