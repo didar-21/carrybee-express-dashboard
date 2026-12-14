@@ -26,7 +26,7 @@ def page_header(eyebrow: str, title: str, subtitle: str = "", chip: str = "") ->
         f'<div class="cb-header"><div>'
         + (f'<div class="cb-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else '') +
         f'<h1 class="cb-title">{html.escape(title)}</h1>'
-        f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html}</div>',
+        f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html or _ROUTE}</div>',
         unsafe_allow_html=True)
 
 

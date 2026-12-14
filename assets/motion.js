@@ -39,7 +39,10 @@
   function scan() {
     if (!active()) return;
     newVisit();
+    counts();
     bars();
+    cards();
+    charts();
   }
 
   /* ---------- hero tiles: a soft spotlight that follows the cursor (CSS reads --mx/--my) ---------- */
