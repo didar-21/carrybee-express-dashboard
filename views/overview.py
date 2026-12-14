@@ -4,18 +4,17 @@ import streamlit as st
 from components import charts
 from components.data_tables import data_table, dt_col, hours_col
 from components.filters import describe, filter_bar, set_filter
-from components.header import card, empty_state, insight, page_header
-from components.kpi_cards import kpi_row
+from components.header import card, empty_state, findings, insight, page_header
+from components.kpi_cards import hero_row, sparkline_svg, stat_strip
 from components.page_data import require
 from components.progress import kpi_meter, outcome_sla_panel
 from services.city_service import route_matrix
-from utils.calculations import daily_summary, kpis
+from utils.calculations import daily_summary, group_performance, kpis
 from utils.formatting import fmt_hours, fmt_int, fmt_pct
-from utils.theme import status_colors
+from utils.theme import status_colors, tokens
 
 page_header("Operations", "Delivery Operations Overview",
-            "Outcomes, SLA compliance and daily trends. Orders are dated by their closure date "
-            "(order_delivery_date), the day the final outcome happened.")
+            "How many orders reach the customer, how many come back, and how many miss their SLA.")
 data = require("facts")
 facts = data["facts"]
 flt = filter_bar(facts, key="ov")
@@ -27,40 +26,98 @@ if view.empty:
 
 k = kpis(view)
 sc = status_colors()
+t = tokens()
 n = k["total_orders"]
 
+# Weekly shares for the sparklines (same rule as the weekly chart: weeks with >= 10 orders).
+wk = view.assign(week=view["closure_date"].dt.to_period("W-SUN").dt.start_time).groupby("week").agg(
+    orders=("order_id", "size"), delivered=("order_status", lambda s: (s == "Delivery").sum()),
+    returned=("order_status", lambda s: (s == "Return").sum()), breaches=("sla_breached", "sum"))
+wk = wk[wk["orders"] >= 10]
 
-kpi_row([
-    dict(label="Total Orders", value=fmt_int(k["total_orders"]), icon="box", count=(k["total_orders"], 0, ""),
-         foot=f"Avg aging <b>{fmt_hours(k['avg_aging_hours'])}</b>"),
-    dict(label="Delivered Orders", value=fmt_int(k["delivered"]), icon="check", swatch=sc["Delivery"],
-         count=(k["delivered"], 0, ""), foot="order_status = Delivery"),
-    dict(label="Delivery Success Rate", value=fmt_pct(k["success_rate"]), icon="percent",
-         count=(k["success_rate"] * 100, 1, "%"), foot="Delivered ÷ all orders",
-         meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "m_success", "Delivered orders", 260)),
-    dict(label="Returned Orders", value=fmt_int(k["returned"]), icon="undo", swatch=sc["Return"],
-         count=(k["returned"], 0, ""), foot="order_status = Return"),
+
+def _spark(col: str, color: str, what: str) -> str:
+    vals = (wk[col] / wk["orders"]).tolist()
+    if len(vals) < 2:
+        return ""
+    return sparkline_svg(vals, color, f"Weekly {what}, {len(vals)} weeks: "
+                                      f"{fmt_pct(min(vals))} to {fmt_pct(max(vals))}")
+
+
+hero_row([
+    dict(label="Delivery success rate", frac=k["success_rate"], color=t["delivered"], key="h_success",
+         detail=f"<b>{fmt_int(k['delivered'])}</b> of {fmt_int(n)} orders delivered",
+         meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "m_success", "Delivered orders", 260),
+         spark=_spark("delivered", t["delivered"], "delivery success rate"),
+         help_text="Delivered orders ÷ all orders (order_status = Delivery). Higher is better."),
+    dict(label="Return rate", frac=k["return_rate"], color=t["returned"], key="h_return",
+         detail=f"<b>{fmt_int(k['returned'])}</b> returned · daily average {fmt_pct(k['daily_avg_return_ratio'])}",
+         meter=kpi_meter(k["returned"], n, "var(--cb-returned)", "m_return", "Returned orders", 330),
+         spark=_spark("returned", t["returned"], "return rate"),
+         help_text="Returned orders ÷ all orders (order_status = Return). Daily average = mean of each "
+                   "day's returns ÷ orders closed that day. Lower is better."),
+    dict(label="SLA breach rate", frac=k["sla_breach_rate"], color=t["breach"], key="h_breach",
+         detail=f"<b>{fmt_int(k['sla_breaches'])}</b> orders took longer than their SLA",
+         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "m_breach", "Orders that breached their SLA", 400),
+         spark=_spark("breaches", t["breach"], "SLA breach rate"),
+         help_text="Orders whose aging exceeded the SLA (24 h same city, 48 h outside city) ÷ all orders, "
+                   "every outcome included. Lower is better."),
 ])
-st.write("")
-kpi_row([
-    dict(label="Return Rate", value=fmt_pct(k["return_rate"]), icon="percent", count=(k["return_rate"] * 100, 1, "%"),
-         meter=kpi_meter(k["returned"], n, "var(--cb-returned)", "m_return", "Returned orders", 400),
-         foot=f"Daily average ratio <b>{fmt_pct(k['daily_avg_return_ratio'])}</b>"),
-    dict(label="Lost Orders", value=fmt_int(k["lost"]), icon="lost", swatch=sc["Lost"], count=(k["lost"], 0, ""),
-         foot=f"<b>{fmt_pct(k['lost_rate'])}</b> of orders"),
-    dict(label="SLA Breach Count", value=fmt_int(k["sla_breaches"]), icon="alert", count=(k["sla_breaches"], 0, ""),
-         foot="Aging > 24 h same city / 48 h outside"),
-    dict(label="SLA Breach Rate", value=fmt_pct(k["sla_breach_rate"]), icon="clock",
-         count=(k["sla_breach_rate"] * 100, 1, "%"),
-         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-accent)", "m_breach", "Orders that breached their SLA", 610),
-         foot="Breaches ÷ all orders (every outcome)"),
-], animate_from=4)
+
+stat_strip([
+    dict(label="Total orders", value=fmt_int(n), help="Distinct orders closed in the selected period"),
+    dict(label="Delivered", value=fmt_int(k["delivered"]), color=sc["Delivery"], help="order_status = Delivery"),
+    dict(label="Returned", value=fmt_int(k["returned"]), color=sc["Return"], help="order_status = Return"),
+    dict(label="Lost", value=fmt_int(k["lost"]), color=sc["Lost"],
+         help=f"order_status = Lost · {fmt_pct(k['lost_rate'])} of orders"),
+    dict(label="SLA breaches", value=fmt_int(k["sla_breaches"]), color=t["breach"],
+         help="Aging > 24 h same city / 48 h outside city"),
+    dict(label="Avg aging", value=fmt_hours(k["avg_aging_hours"]),
+         help="Mean hours from pickup to the final outcome"),
+])
+
+
+# Plain-language conclusions for the current filter; each line is skipped when the data can't support it.
+def _findings() -> list[str]:
+    out = []
+    routes = group_performance(view, "route_type").set_index("route_type")
+    if {"Same City", "Outside City"} <= set(routes.index) and routes["orders"].min() >= 10:
+        same, out_c = routes.at["Same City", "sla_breach_rate"], routes.at["Outside City", "sla_breach_rate"]
+        worse, better = ("Outside-city", "same-city") if out_c >= same else ("Same-city", "outside-city")
+        hi, lo = max(same, out_c), min(same, out_c)
+        if hi - lo >= 0.01:
+            out.append(f"{worse} orders breach their SLA more often: **{fmt_pct(hi)}** vs {fmt_pct(lo)} for {better}.")
+        else:
+            out.append(f"About **{fmt_pct(k['sla_breach_rate'])}** of orders miss their SLA, at a similar rate "
+                       f"for same-city ({fmt_pct(same)}) and outside-city ({fmt_pct(out_c)}) routes.")
+    cities = group_performance(view, "delivery_city")
+    cities = cities[cities["orders"] >= 20]
+    if len(cities) >= 2:
+        ranked = cities.sort_values(["return_rate", "orders"], ascending=[False, False])
+        w = ranked.iloc[0]
+        close = ranked[ranked["return_rate"] >= w["return_rate"] - 0.005].head(3)   # near-ties within 0.5 pt
+        if len(close) > 1:
+            names = ", ".join(close["delivery_city"].iloc[:-1]) + f" and {close['delivery_city'].iloc[-1]}"
+            out.append(f"Returns are highest in **{names}**, each near **{fmt_pct(w['return_rate'])}** "
+                       f"against {fmt_pct(k['return_rate'])} overall (cities with 20+ orders).")
+        else:
+            out.append(f"**{w['delivery_city']}** has the highest return rate: **{fmt_pct(w['return_rate'])}** "
+                       f"({fmt_int(w['returned'])} of {fmt_int(w['orders'])}), against "
+                       f"{fmt_pct(k['return_rate'])} overall.")
+    if len(wk) >= 2:
+        rate = wk["delivered"] / wk["orders"]
+        lo_w, hi_w = rate.idxmin(), rate.idxmax()
+        out.append(f"Weekly delivery success ranged from **{fmt_pct(rate.min())}** (week of {lo_w:%d %b}) "
+                   f"to **{fmt_pct(rate.max())}** (week of {hi_w:%d %b}).")
+    return out
+
+
+findings(_findings())
 st.write("")
 
 # Parts of the whole: the final-status mix, and the SLA breach share for each route type.
-with card("mix", "Outcome mix and SLA breaches",
-          "Shares of the orders in the current filter. A breach is aging above the SLA (24 h same city, "
-          "48 h outside city); lower is better. Hover a bar for the counts."):
+with card("mix", "Outcome mix and SLA breaches by route",
+          "Hover a bar for the counts. SLA: 24 h same city, 48 h outside city."):
     outcome_sla_panel(view, "ov")
 st.write("")
 

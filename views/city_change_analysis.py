@@ -51,7 +51,7 @@ kpi_row([
          meter=kpi_meter(k["lost"], n, "var(--cb-lost)", "cc_lost", "Lost of City Change orders", 510),
          foot=f"{fmt_pct(k['lost_rate'])} of City Change orders"),
     dict(label="City Change SLA Breaches", value=fmt_int(k["sla_breaches"]), icon="alert",
-         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-accent)", "cc_sla", "City Change orders that breached their SLA", 580),
+         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "cc_sla", "City Change orders that breached their SLA", 580),
          foot=f"{fmt_pct(k['sla_breach_rate'])} · network {fmt_pct(kpis(view)['sla_breach_rate'])}"),
 ])
 st.write("")

@@ -77,3 +77,70 @@ def kpi_row(items: list[dict], columns: int | None = None, animate_from: int | N
             index = None if animate_from is None else animate_from + i
             st.markdown(kpi_html(**item, index=index, pad=pad, key=f"{key}_{i}" if key else None),
                         unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ Overview: hero tiles + stat strip
+def sparkline_svg(values: list[float], color: str, title: str, width: int = 92, height: int = 34) -> str:
+    """A tiny trend line (0-1 shares). Scaled to its own min/max so the shape is visible; the
+    accessible name carries the real range. Returns "" when there are fewer than 2 points."""
+    vals = [float(v) for v in values if v is not None and math.isfinite(float(v))]
+    if len(vals) < 2:
+        return ""
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1.0
+    pad = 4
+    xs = [pad + i * (width - 2 * pad) / (len(vals) - 1) for i in range(len(vals))]
+    ys = [height - pad - (v - lo) / span * (height - 2 * pad) for v in vals]
+    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in zip(xs, ys))
+    area = f"{xs[0]:.1f},{height} {pts} {xs[-1]:.1f},{height}"
+    t = html.escape(title, quote=True)
+    return (f'<svg class="cb-spark" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'role="img" aria-label="{t}"><title>{t}</title>'
+            f'<polygon points="{area}" fill="{color}" opacity="0.12"/>'
+            f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2" '
+            f'stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<circle cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="3" fill="{color}"/></svg>')
+
+
+def hero_kpi_html(label: str, frac: float, color: str, detail: str, meter: str, spark: str,
+                  help_text: str, index: int, key: str) -> str:
+    """A headline rate: large value, a bar for the share, 'n of N' detail and a weekly sparkline."""
+    value = "–" if frac is None or not math.isfinite(frac) else f"{frac * 100:.1f}%"
+    count = ""
+    if value != "–":
+        count = (f' data-cb-count="{frac * 100:.6f}" data-cb-dec="1" data-cb-suffix="%" '
+                 f'data-cb-key="{html.escape(key)}" data-cb-delay="{120 + 70 * index}"')
+    hint = html.escape(help_text, quote=True)
+    spark_html = (f'<div class="cb-hero-spark">{spark}<span>Weekly</span></div>' if spark else "")
+    return (f'<div class="cb-hero" style="--i:{index};--tone:{color}">'
+            f'<div class="cb-hero-top"><div class="cb-hero-label">{html.escape(label)}'
+            f'<span class="cb-info" title="{hint}" aria-label="{hint}">i</span></div>{spark_html}</div>'
+            f'<div class="cb-hero-value"{count}>{value}</div>{meter}'
+            f'<div class="cb-hero-detail">{detail}</div></div>')
+
+
+def hero_row(items: list[dict]) -> None:
+    """items: dicts for hero_kpi_html (without index). Three tiles side by side."""
+    cols = st.columns(len(items), gap="small")
+    for i, (col, item) in enumerate(zip(cols, items)):
+        with col:
+            st.markdown(hero_kpi_html(**item, index=i), unsafe_allow_html=True)
+
+
+def stat_strip(items: list[dict]) -> None:
+    """One band of plain numbers: items = [{'label', 'value', 'help', 'color'?}].
+    Definitions live in the tooltip, not on screen."""
+    cells = []
+    for i, it in enumerate(items):
+        dot = f'<span class="cb-strip-dot" style="background:{it["color"]}"></span>' if it.get("color") else ""
+        hint = html.escape(it.get("help", ""), quote=True)
+        spec = count_spec(it["value"])
+        count = ""
+        if spec is not None:
+            num, dec, suffix = spec
+            count = (f' data-cb-count="{num:.6f}" data-cb-dec="{dec}" data-cb-suffix="{html.escape(suffix)}" '
+                     f'data-cb-key="strip_{i}" data-cb-delay="{340 + 50 * i}"')
+        cells.append(f'<div class="cb-strip-cell" title="{hint}"><div class="cb-strip-label">{dot}'
+                     f'{html.escape(it["label"])}</div><div class="cb-strip-value"{count}>'
+                     f'{html.escape(it["value"])}</div></div>')
+    st.markdown(f'<div class="cb-strip" role="list">{"".join(cells)}</div>', unsafe_allow_html=True)

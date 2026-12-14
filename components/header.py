@@ -42,3 +42,17 @@ def note(text: str) -> None:
 
 def empty_state(message: str = "No orders match the current filters.") -> None:
     st.info(message, icon=":material/filter_alt_off:")
+
+
+def findings(items: list[str], title: str = "Key findings") -> None:
+    """A short list of plain-language conclusions for the current filter. Accepts **bold** markdown."""
+    import re
+    if not items:
+        return
+    lis = []
+    for i, text_md in enumerate(items, 1):
+        safe = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html.escape(text_md))
+        lis.append(f'<li><span class="cb-find-n">{i}</span><span>{safe}</span></li>')
+    st.markdown(f'<section class="cb-findings" aria-label="{html.escape(title)}">'
+                f'<div class="cb-findings-title">{html.escape(title)}</div><ol>{"".join(lis)}</ol></section>',
+                unsafe_allow_html=True)

@@ -39,7 +39,7 @@ kpi_row([
                          f"{best['delivery_city']}: delivered orders", 300),
          foot=f"<b>{best['delivery_city']}</b> · network {fmt_pct(overall['success_rate'])}"),
     dict(label="Highest SLA Breach Rate", value=fmt_pct(worst_sla["sla_breach_rate"]), icon="alert",
-         meter=kpi_meter(int(worst_sla["sla_breaches"]), int(worst_sla["orders"]), "var(--cb-accent)", "cp_worst",
+         meter=kpi_meter(int(worst_sla["sla_breaches"]), int(worst_sla["orders"]), "var(--cb-breach)", "cp_worst",
                          f"{worst_sla['delivery_city']}: orders that breached their SLA", 370),
          foot=f"<b>{worst_sla['delivery_city']}</b> · network {fmt_pct(overall['sla_breach_rate'])}"),
 ])
@@ -108,7 +108,7 @@ kpi_row([
          meter=kpi_meter(ck["returned"], ck["total_orders"], "var(--cb-returned)", "cpc_r", f"{sel}: returned orders", 370),
          foot=f"{ck['returned']} returned · {ck['lost']} lost"),
     dict(label="SLA Breach Rate", value=fmt_pct(ck["sla_breach_rate"]), icon="clock",
-         meter=kpi_meter(ck["sla_breaches"], ck["total_orders"], "var(--cb-accent)", "cpc_b",
+         meter=kpi_meter(ck["sla_breaches"], ck["total_orders"], "var(--cb-breach)", "cpc_b",
                          f"{sel}: orders that breached their SLA", 440),
          foot=f"{ck['sla_breaches']} breaches · avg aging {fmt_hours(ck['avg_aging_hours'])}"),
 ], key="cp_city")

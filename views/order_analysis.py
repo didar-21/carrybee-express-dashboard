@@ -84,7 +84,7 @@ kpi_row([
          meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "oa_succ", "Delivered of matching orders", 370)),
     dict(label="Avg Aging", value=fmt_hours(k["avg_aging_hours"]), icon="clock", foot="Pickup → final outcome"),
     dict(label="SLA Breaches", value=fmt_int(k["sla_breaches"]), icon="alert", foot=f"{fmt_pct(k['sla_breach_rate'])} of matching",
-         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-accent)", "oa_sla", "Matching orders that breached their SLA", 510)),
+         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "oa_sla", "Matching orders that breached their SLA", 510)),
 ])
 st.write("")
 with card("oa_mix", "Matching orders: outcome mix and SLA breaches",

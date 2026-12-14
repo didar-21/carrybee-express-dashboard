@@ -165,7 +165,7 @@ def weekly_performance(facts: pd.DataFrame, min_orders: int = 10) -> go.Figure:
     w = w[w["orders"] >= min_orders]
     fig = go.Figure()
     for col, name, color in (("success_rate", "Delivery success rate", t["series"][0]),
-                             ("breach_rate", "SLA breach rate", t["series"][1])):
+                             ("breach_rate", "SLA breach rate", t["breach"])):
         fig.add_trace(go.Scatter(x=w["week"], y=w[col], name=name, mode="lines+markers",
                                  line=dict(color=color, width=2), marker=dict(size=7),
                                  customdata=w[["orders"]].values,

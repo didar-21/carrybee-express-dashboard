@@ -75,8 +75,8 @@ def _glance(qid: str, res: dict[str, pd.DataFrame]) -> str:
                 dict(label="Daily average return ratio (Q1B)", frac=float(b["daily_avg_return_ratio_pct"]) / 100,
                      detail=f"mean of {int(b['days_with_orders'])} daily ratios", color="var(--cb-returned)"),
                 dict(label="Orders that breached their SLA (Q1C)", num=int(allr["sla_breached"]),
-                     den=int(allr["orders"]), color="var(--cb-accent)"),
-            ], "var(--cb-accent)", "sq1", noun="", decimals=2)   # as the query results (no double rounding)
+                     den=int(allr["orders"]), color="var(--cb-breach)"),
+            ], "var(--cb-breach)", "sq1", noun="", decimals=2)   # as the query results (no double rounding)
         if qid == "Q6":
             r = res["q6b"].iloc[0]
             return ('<div class="cb-panel-label">Final status of City Change orders (Q6B)</div>' + segmented_html(

@@ -46,7 +46,8 @@ def filter_bar(facts: pd.DataFrame, show_status: bool = True, show_city: bool = 
     with cols[0]:
         wk = "_w_gf_dates"
         st.session_state.setdefault(wk, st.session_state["gf_dates"])
-        st.date_input("Closure date (order_delivery_date)", min_value=lo, max_value=hi, key=wk,
+        st.date_input("Closure date", min_value=lo, max_value=hi, key=wk,
+                      help="The day the final outcome happened (order_delivery_date).",
                       on_change=_copy, args=(wk, "gf_dates"), format="DD/MM/YYYY")
     if show_city:
         with next(slot):

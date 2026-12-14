@@ -92,7 +92,7 @@ def outcome_sla_panel(df, key: str, status_label: str = "Final status") -> None:
                 for rt, label in (("Same City", "Same city · 24 h SLA"), ("Outside City", "Outside city · 48 h SLA"))
                 if rt in routes.index]
         rows.append(dict(label="All orders", num=k["sla_breaches"], den=k["total_orders"], total=True))
-        st.markdown(rate_rows_html(rows, "var(--cb-accent)", f"{key}_sla"), unsafe_allow_html=True)
+        st.markdown(rate_rows_html(rows, "var(--cb-breach)", f"{key}_sla"), unsafe_allow_html=True)
 
 
 def kpi_meter(num: int, den: int, color: str, key: str, what: str, delay_ms: int = 300) -> str:

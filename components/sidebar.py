@@ -35,14 +35,13 @@ def render_sidebar_controls() -> None:
 
         status = connection_status()
         if status.get("ok"):
+            detail = html.escape(f'{status["database"]} · {status["version"]}', quote=True)
             st.markdown(
-                f'<div class="cb-status"><span class="cb-dot ok"></span>Connected · {html.escape(status["provider"])}</div>'
-                f'<div class="cb-meta">Database <b>{html.escape(str(status["database"]))}</b><br>'
-                f'{html.escape(status["version"])}<br>'
-                f'Last refresh {fmt_dt(last_refresh())}</div>', unsafe_allow_html=True)
+                f'<div class="cb-status" title="{detail}"><span class="cb-dot ok"></span>'
+                f'Connected · {html.escape(status["provider"])}</div>'
+                f'<div class="cb-meta">Updated {fmt_dt(last_refresh())} · read-only, fictitious data</div>',
+                unsafe_allow_html=True)
         else:
             st.markdown(
                 '<div class="cb-status"><span class="cb-dot bad"></span>Database unavailable</div>'
                 f'<div class="cb-meta">{html.escape(status.get("error", ""))}</div>', unsafe_allow_html=True)
-        st.markdown('<div class="cb-meta" style="margin-top:10px">Assessment dataset (fictitious). '
-                    'Read-only dashboard.</div>', unsafe_allow_html=True)
