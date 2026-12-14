@@ -103,32 +103,44 @@ def sparkline_svg(values: list[float], color: str, title: str, width: int = 92, 
             f'<circle class="cb-spark-end" cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="3" fill="{color}"/></svg>')
 
 
-def hero_kpi_html(label: str, frac: float, color: str, detail: str, meter: str, spark: str,
-                  help_text: str, index: int, key: str) -> str:
-    """A headline rate: large value, a bar for the share, 'n of N' detail and a weekly sparkline."""
-    value = "–" if frac is None or not math.isfinite(frac) else f"{frac * 100:.1f}%"
+def hero_kpi_html(label: str, color: str, detail: str, help_text: str, index: int, key: str,
+                  frac: float | None = None, value: str | None = None, meter: str = "", spark: str = "",
+                  tag: str = "") -> str:
+    """A headline figure styled as a parcel waybill: code + label, a large value, an optional bar,
+    a perforated tear line, then the detail line with a barcode mark.
+    Give `frac` (0-1, shown as a percentage) or a ready `value` string ('282', '38.8 h', '17/19')."""
+    if value is None:
+        value = "–" if frac is None or not math.isfinite(frac) else f"{frac * 100:.1f}%"
+    spec = count_spec(value)
     count = ""
-    if value != "–":
-        count = (f' data-cb-count="{frac * 100:.6f}" data-cb-dec="1" data-cb-suffix="%" '
+    if spec is not None and math.isfinite(spec[0]):
+        num, dec, suffix = spec
+        count = (f' data-cb-count="{num:.6f}" data-cb-dec="{dec}" data-cb-suffix="{html.escape(suffix)}" '
                  f'data-cb-key="{html.escape(key)}" data-cb-delay="{120 + 70 * index}"')
+    if not meter:   # keep the tear line level with tiles that have a bar
+        meter = '<div class="cb-meter cb-meter-blank" aria-hidden="true"></div>'
     hint = html.escape(help_text, quote=True)
-    spark_html = (f'<div class="cb-hero-spark">{spark}<span>Weekly</span></div>' if spark else "")
+    spark_html = f'<div class="cb-hero-spark">{spark}<span>Weekly</span></div>' if spark else ""
+    tag_html = f'<span class="cb-hero-tag">{html.escape(tag)}</span>' if tag else ""
     return (f'<div class="cb-hero" style="--i:{index};--tone:{color}">'
-            f'<div class="cb-hero-top"><div class="cb-hero-label">{html.escape(label)}'
-            f'<span class="cb-info" title="{hint}" aria-label="{hint}">i</span></div>{spark_html}</div>'
-            f'<div class="cb-hero-value"{count}>{value}</div>{meter}'
-            f'<div class="cb-hero-detail">{detail}</div></div>')
+            f'<div class="cb-hero-top"><div><div class="cb-hero-code">CB-{index + 1:02d}{tag_html}</div>'
+            f'<div class="cb-hero-label">{html.escape(label)}'
+            f'<span class="cb-info" title="{hint}" aria-label="{hint}">i</span></div></div>{spark_html}</div>'
+            f'<div class="cb-hero-value"{count}>{html.escape(value)}</div>{meter}'
+            f'<div class="cb-hero-tear" aria-hidden="true"></div>'
+            f'<div class="cb-hero-foot"><div class="cb-hero-detail">{detail}</div>'
+            f'<span class="cb-barcode" aria-hidden="true"></span></div></div>')
 
 
 def hero_row(items: list[dict]) -> None:
-    """items: dicts for hero_kpi_html (without index). Three tiles side by side."""
+    """items: keyword dicts for hero_kpi_html (without index), shown side by side."""
     cols = st.columns(len(items), gap="small")
     for i, (col, item) in enumerate(zip(cols, items)):
         with col:
             st.markdown(hero_kpi_html(**item, index=i), unsafe_allow_html=True)
 
 
-def stat_strip(items: list[dict]) -> None:
+def stat_strip(items: list[dict], key: str = "s") -> None:
     """One band of plain numbers: items = [{'label', 'value', 'help', 'color'?}].
     Definitions live in the tooltip, not on screen."""
     cells = []
@@ -140,8 +152,9 @@ def stat_strip(items: list[dict]) -> None:
         if spec is not None:
             num, dec, suffix = spec
             count = (f' data-cb-count="{num:.6f}" data-cb-dec="{dec}" data-cb-suffix="{html.escape(suffix)}" '
-                     f'data-cb-key="strip_{i}" data-cb-delay="{340 + 50 * i}"')
+                     f'data-cb-key="strip_{key}_{i}" data-cb-delay="{340 + 50 * i}"')
         cells.append(f'<div class="cb-strip-cell" title="{hint}"><div class="cb-strip-label">{dot}'
                      f'{html.escape(it["label"])}</div><div class="cb-strip-value"{count}>'
                      f'{html.escape(it["value"])}</div></div>')
-    st.markdown(f'<div class="cb-strip" role="list">{"".join(cells)}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="cb-strip" role="list" style="--n:{len(items)}">{"".join(cells)}</div>',
+                unsafe_allow_html=True)

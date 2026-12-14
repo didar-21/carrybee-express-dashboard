@@ -3,17 +3,17 @@ import pandas as pd
 import streamlit as st
 
 from components.data_tables import data_table
-from components.header import card, note, page_header
-from components.kpi_cards import kpi_row
+from components.header import card, findings, note, page_header
+from components.kpi_cards import hero_row, stat_strip
 from components.progress import kpi_meter, segmented_html
 from config.database import safe_error
 from services import analytics_service as svc
 from services import quality_service as q
 from utils.formatting import fmt_dt, fmt_int
+from utils.theme import tokens
 
-page_header("Trust", "Data Quality & About",
-            "Checks below run live against the database. Source files are loaded unchanged; nothing is "
-            "deleted, filled or corrected.")
+page_header("Data & method", "Can these numbers be trusted?",
+            "Live checks on the source tables, plus how every figure is defined.")
 
 try:
     counts = svc.load_table_counts()
@@ -30,20 +30,38 @@ fails = int((checks["result"] == "FAIL").sum())
 notes = int((checks["result"] == "NOTE").sum())
 passes = len(checks) - fails - notes
 c = dict(zip(counts["table_name"], counts["rows"]))
-kpi_row([
-    dict(label="customers", value=fmt_int(c.get("customers")), icon="user", foot="rows"),
-    dict(label="delivery_men", value=fmt_int(c.get("delivery_men")), icon="user", foot="rows"),
-    dict(label="orders", value=fmt_int(c.get("orders")), icon="box", foot="rows"),
-    dict(label="order_logs", value=fmt_int(c.get("order_logs")), icon="calendar", foot="rows (events, not orders)"),
-    dict(label="Integrity Checks", value=f"{passes}/{len(checks)} pass", icon="check",
+t = tokens()
+total_rows = sum(int(v or 0) for v in c.values())
+n_missing = int(missing["missing"].sum()) if len(missing) else 0
+n_dupkeys = int(dups["duplicate_primary_keys"].sum()) if "duplicate_primary_keys" in dups else 0
+hero_row([
+    dict(label="Integrity checks passed", value=f"{passes}/{len(checks)}", color=t["good_text"], key="dq_h1", tag="Checks",
          meter=kpi_meter(passes, len(checks), "var(--cb-good-text)", "dq_pass", "Integrity checks passed"),
-         foot=f"<b>{fails}</b> failures · <b>{notes}</b> documented notes"),
+         detail=f"<b>{fails}</b> failures · <b>{notes}</b> documented notes",
+         help_text="Live checks from database/validation.sql; failing_rows = 0 is a pass."),
+    dict(label="Rows loaded unchanged", value=fmt_int(total_rows), color=t["highlight"], key="dq_h2", tag="Source",
+         detail="4 workbooks → 4 tables, loaded as-is",
+         help_text="Total rows across customers, delivery_men, orders and order_logs."),
+    dict(label="Missing cells", value=fmt_int(n_missing), color=t["returned"], key="dq_h3", tag="Gaps",
+         detail=f"<b>{fmt_int(n_dupkeys)}</b> duplicate primary keys",
+         help_text="NULL or blank cells across all tables; see the per-column breakdown below."),
 ])
+stat_strip([
+    dict(label="customers", value=fmt_int(c.get("customers")), help="rows"),
+    dict(label="delivery_men", value=fmt_int(c.get("delivery_men")), help="rows"),
+    dict(label="orders", value=fmt_int(c.get("orders")), help="rows"),
+    dict(label="order_logs", value=fmt_int(c.get("order_logs")), help="rows (events, not orders)"),
+], key="dq")
+findings([
+    f"**{passes} of {len(checks)}** integrity checks pass; " + (f"**{fails}** need attention." if fails else "none fail."),
+    f"**{fmt_int(n_missing)}** missing cells and **{fmt_int(n_dupkeys)}** duplicate keys across the source tables.",
+    "Every figure in the dashboard is computed live from these tables; nothing is hardcoded.",
+], title="Trust at a glance")
 st.write("")
 
 c1, c2 = st.columns([1.5, 1], gap="medium")
 with c1:
-    with card("checks", "Integrity checks", "database/validation.sql · failing_rows = 0 is a pass"):
+    with card("checks", "Health checks", "From database/validation.sql · zero failing rows = pass"):
         st.markdown(segmented_html([dict(label="Pass", count=passes, color="var(--cb-good-text)"),
                                     dict(label="Note", count=notes, color="var(--cb-warn-text)"),
                                     dict(label="Fail", count=fails, color="var(--cb-bad-text)")],
@@ -54,16 +72,16 @@ with c1:
                        "check_name": st.column_config.TextColumn("Check", width="large"),
                        "failing_rows": "Failing rows", "severity": "Severity"})
 with c2:
-    with card("missing", "Missing values", "NULL or blank cells per table"):
+    with card("missing", "Gaps in the data", "Empty or NULL cells per table"):
         m = missing.groupby("table_name", sort=False)["missing"].sum().reset_index()
         data_table(m, key="dq_missing", column_config={"table_name": "Table", "missing": "Missing cells"})
         with st.expander("Per column"):
             st.dataframe(missing, hide_index=True, width="stretch", key="dq_missing_cols")
-    with card("dups", "Duplicates", "Repeated primary keys, and rows identical apart from the key"):
+    with card("dups", "Repeats", "Duplicate keys, and rows identical apart from the key"):
         data_table(dups, key="dq_dups", column_config={
             "table_name": "Table", "duplicate_primary_keys": "Duplicate keys",
             "duplicate_rows_excluding_key": "Identical rows (excl. key)"})
-    with card("conn", "Connection and refresh"):
+    with card("conn", "Source and freshness"):
         rows = [("Status", "Connected" if status.get("ok") else "Unavailable"),
                 ("Provider", status.get("provider", "–")), ("Database", str(status.get("database", "–"))),
                 ("Server", status.get("version", "–")), ("SSL", status.get("ssl", "–")),

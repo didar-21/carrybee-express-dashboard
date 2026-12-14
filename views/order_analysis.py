@@ -8,7 +8,7 @@ import streamlit as st
 from components import charts
 from components.data_tables import csv_button, dt_col, hours_col
 from components.header import card, empty_state, page_header
-from components.kpi_cards import kpi_row
+from components.kpi_cards import hero_row, stat_strip
 from components.page_data import require
 from components.progress import kpi_meter, outcome_sla_panel
 from config.database import safe_error
@@ -20,9 +20,8 @@ from utils.theme import status_colors, tokens
 data = require("facts")
 facts = data["facts"]
 
-page_header("Investigate", "Order Analysis",
-            "Find any order and read its full log history. Aging = order_delivery_date − order_pickup_date; "
-            "SLA = 24 h same city, 48 h outside city.")
+page_header("Order finder", "Track any parcel, step by step",
+            "Search by order, customer, rider or city, then open a parcel to read its journey.")
 
 
 def _reset():
@@ -77,18 +76,32 @@ if f.empty:
     st.stop()
 k = kpis(f)
 n = k["total_orders"]
-kpi_row([
-    dict(label="Matching Orders", value=fmt_int(n), icon="box", foot=f"of {len(facts):,}",
-         meter=kpi_meter(n, len(facts), "var(--cb-highlight)", "oa_match", "Orders matching the filters")),
-    dict(label="Success Rate", value=fmt_pct(k["success_rate"]), icon="check", foot=f"{k['delivered']} delivered",
-         meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "oa_succ", "Delivered of matching orders", 370)),
-    dict(label="Avg Aging", value=fmt_hours(k["avg_aging_hours"]), icon="clock", foot="Pickup → final outcome"),
-    dict(label="SLA Breaches", value=fmt_int(k["sla_breaches"]), icon="alert", foot=f"{fmt_pct(k['sla_breach_rate'])} of matching",
-         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "oa_sla", "Matching orders that breached their SLA", 510)),
+t = tokens()
+hero_row([
+    dict(label="Reached the customer", frac=k["success_rate"], color=t["delivered"], key="oa_h1", tag="Success",
+         meter=kpi_meter(k["delivered"], n, "var(--cb-delivered)", "oa_succ", "Delivered of matching orders", 300),
+         detail=f"<b>{fmt_int(k['delivered'])}</b> of {fmt_int(n)} matching parcels",
+         help_text="Delivered ÷ orders that match the search."),
+    dict(label="Sent back", frac=k["return_rate"], color=t["returned"], key="oa_h2", tag="Return",
+         meter=kpi_meter(k["returned"], n, "var(--cb-returned)", "oa_ret", "Returned of matching orders", 370),
+         detail=f"<b>{fmt_int(k['returned'])}</b> returned · <b>{fmt_int(k['lost'])}</b> lost",
+         help_text="Returned ÷ orders that match the search."),
+    dict(label="Arrived late", frac=k["sla_breach_rate"], color=t["breach"], key="oa_h3", tag="SLA",
+         meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "oa_sla", "Matching orders that breached their SLA", 440),
+         detail=f"<b>{fmt_int(k['sla_breaches'])}</b> parcels over the 24 h / 48 h promise",
+         help_text="Aging above the SLA (24 h same city, 48 h outside city) ÷ matching orders."),
 ])
+stat_strip([
+    dict(label="Matching", value=fmt_int(n), help=f"of {len(facts):,} orders"),
+    dict(label="Delivered", value=fmt_int(k["delivered"]), color=t["delivered"], help="order_status = Delivery"),
+    dict(label="Returned", value=fmt_int(k["returned"]), color=t["returned"], help="order_status = Return"),
+    dict(label="Lost", value=fmt_int(k["lost"]), color=t["lost"], help="order_status = Lost"),
+    dict(label="Re-routed", value=fmt_int(int(f["has_city_change"].sum())), help="Orders with a City Change log"),
+    dict(label="Door to door", value=fmt_hours(k["avg_aging_hours"]), help="Pickup → final outcome, average"),
+], key="oa")
 st.write("")
-with card("oa_mix", "Matching orders: outcome mix and SLA breaches",
-          "Delivered vs Returned vs Lost for the orders that match the filters, and the SLA breach share by route"):
+with card("oa_mix", "How the matching parcels ended",
+          "Outcome split, and the late share for trips inside and between cities"):
     outcome_sla_panel(f, "oa")
 st.write("")
 
@@ -96,7 +109,7 @@ table = f.sort_values("order_delivery_date", ascending=False).assign(
     sla_status=lambda d: d["sla_breached"].map({True: "Breached", False: "Within SLA"}))[
     ["order_id", "order_status", "customer_name", "delivery_man_name", "pickup_city", "delivery_city",
      "order_pickup_date", "order_delivery_date", "aging_hours", "sla_hours", "sla_status", "has_city_change"]]
-with card("orders", "Orders", "Select a row to see its log history below"):
+with card("orders", "Matching parcels", "Pick a row to open its journey below"):
     event = st.dataframe(table, key="oa_table", hide_index=True, width="stretch", height=420,
                          on_select="rerun", selection_mode="single-row", column_config={
                              "order_id": st.column_config.NumberColumn("Order ID", format="%d"),
@@ -139,7 +152,7 @@ except Exception as exc:
 
 c1, c2 = st.columns([1.1, 1], gap="medium")
 with c1:
-    with card("timeline", "Log timeline", "Every log event in chronological order"):
+    with card("timeline", "Journey", "Every scan and status, oldest first"):
         t = tokens()
         fig = go.Figure(go.Scatter(
             x=logs["log_creation_time"], y=list(range(len(logs)))[::-1], mode="lines+markers+text",
@@ -155,7 +168,7 @@ with c1:
                                             logs["log_creation_time"].max() + span * 0.35]))
         charts.show(fig, f"oa_tl_{sel}", height=max(260, 46 * len(logs)))
 with c2:
-    with card("logs", "Order logs"):
+    with card("logs", "Raw log entries"):
         st.dataframe(logs[["log_creation_time", "current_status", "description", "city", "hours_since_created"]],
                      hide_index=True, width="stretch", key=f"oa_logs_{sel}", column_config={
                          "log_creation_time": dt_col("Created"), "current_status": "Status",

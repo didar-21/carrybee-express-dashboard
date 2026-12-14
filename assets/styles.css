@@ -251,3 +251,53 @@ hr { border-color: var(--cb-border) !important; }
   .cb-spark-area { opacity: .12; } .cb-spark-end, .cb-findings li { opacity: 1; }
   .cb-hero:hover { transform: none; }
 }
+
+/* =====================================================================
+   Waybill design language (CarryBee): headline tiles read like parcel
+   labels, chart cards carry a numbered tab, counts read like a manifest.
+   ===================================================================== */
+.cb-hero { border-radius: 6px 18px 18px 18px; padding: 16px 20px 14px; }
+.cb-hero::before { display: none; }
+.cb-hero-code { display: flex; align-items: center; gap: 8px; font-family: var(--cb-mono); font-size: 10.5px;
+  letter-spacing: .12em; color: var(--cb-text-3); margin-bottom: 6px; }
+.cb-hero-code::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+.cb-hero-tag { font-family: var(--cb-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 4px; color: var(--tone); border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  background: color-mix(in srgb, var(--tone) 10%, transparent); }
+.cb-hero-value { font-family: var(--cb-font); margin: 10px 0 2px; }
+.cb-hero-tear { position: relative; height: 0; margin: 16px -20px 10px; border-top: 1.5px dashed var(--cb-border-strong); }
+.cb-hero-tear::before, .cb-hero-tear::after { content: ""; position: absolute; top: -9px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--cb-bg); border: 1px solid var(--cb-border); }
+.cb-hero-tear::before { left: -9px; } .cb-hero-tear::after { right: -9px; }
+.cb-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cb-hero-foot .cb-hero-detail { margin: 0; }
+.cb-barcode { flex: none; width: 54px; height: 18px; opacity: .55;
+  background: repeating-linear-gradient(90deg, var(--cb-text-3) 0 1px, transparent 1px 3px, var(--cb-text-3) 3px 5px,
+    transparent 5px 6px, var(--cb-text-3) 6px 7px, transparent 7px 10px); }
+.cb-hero:hover .cb-barcode { opacity: .9; background-color: transparent; }
+
+/* manifest strip */
+.cb-strip { grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); border-style: dashed; border-radius: 6px 14px 14px 14px; }
+.cb-strip-label { font-family: var(--cb-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+.cb-strip-cell { border-left-style: dashed; }
+
+/* numbered tabs on every chart card (CSS counter, no Python) */
+[data-testid="stMain"] { counter-reset: cbcard; }
+[class*="st-key-card"] { border-radius: 6px 18px 18px 18px; }
+.cb-card-title { display: flex; align-items: center; gap: 10px; }
+.cb-card-title::before { counter-increment: cbcard; content: counter(cbcard, decimal-leading-zero);
+  font-family: var(--cb-mono); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; color: var(--cb-accent-text);
+  padding: 2px 6px; border-radius: 4px; background: var(--cb-accent-soft); }
+
+/* findings: a dispatch note */
+.cb-findings { border-radius: 6px 14px 14px 14px; }
+.cb-findings-title { font-family: var(--cb-mono); letter-spacing: .14em; }
+.cb-find-n { font-family: var(--cb-mono); border-radius: 4px; }
+
+.cb-eyebrow { font-family: var(--cb-mono); letter-spacing: .14em; }
+@media (max-width: 900px) { .cb-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.cb-meter-blank { background: repeating-linear-gradient(90deg, var(--cb-track) 0 6px, transparent 6px 10px) !important; }
+.cb-meter-blank:hover { transform: none !important; }
+.cb-hero-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -62,6 +62,7 @@ TOKENS = {
     },
 }
 FONT_STACK = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
+MONO_STACK = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 
 
 def current_theme() -> str:
@@ -92,7 +93,8 @@ def inject_css() -> None:
     t = tokens()
     variables = "\n".join(f"  --cb-{k.replace('_', '-')}: {v};" for k, v in t.items() if isinstance(v, str))
     css = "\n".join((ASSETS_DIR / name).read_text(encoding="utf-8") for name in ("styles.css", "motion.css", "section_expand.css"))
-    st.html(f"<style>:root {{\n{variables}\n  --cb-font: {FONT_STACK};\n}}\n{css}</style>")
+    fonts = "@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap');"
+    st.html(f"<style>{fonts}\n:root {{\n{variables}\n  --cb-font: {FONT_STACK};\n  --cb-mono: {MONO_STACK};\n}}\n{css}</style>")
 
 
 def sync_native_theme(page_paths: list[str], current_path: str) -> None:
