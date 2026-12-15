@@ -6,7 +6,7 @@ SLA compliance, cities, delivery men, individual orders and City Change cases.
 
 > **Live app:** <https://carrybee.streamlit.app/>  
 > **Assessment report (PDF):** [`docs/CarryBee_Assessment_Report.pdf`](docs/CarryBee_Assessment_Report.pdf)  
-> **Repository:** <https://github.com/nullbugg/carrybee-express-dashboard>
+> **Repository:** <https://github.com/didar-21/carrybee-express-dashboard>
 >
 > Deployed on Streamlit Community Cloud with a read-only Neon role. All 22 browser checks pass against the public app.
 
