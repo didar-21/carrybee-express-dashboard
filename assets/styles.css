@@ -339,3 +339,40 @@ hr { border-color: var(--cb-border) !important; }
 .cb-hero::before { content: ""; display: block; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px;
   height: auto; right: auto; border-radius: 0 3px 3px 0; background: var(--tone); opacity: 1; }
 .cb-findings { border-left-width: 1px !important; border-left-color: var(--cb-border) !important; }
+
+/* =====================================================================
+   Brand layer (default, both themes): the logo's amber and ink on the
+   page header, the active nav item and selected controls. Layout, type
+   sizes and fonts stay as they are.
+   ===================================================================== */
+:root { --cb-amber: #f5a524; --cb-ink: #1a1204; --cb-ink-2: rgba(26, 18, 4, .72); }
+
+/* page header as an amber panel, same width and corners as the cards */
+.cb-header { background: var(--cb-amber); border-radius: 10px; padding: 22px 24px 20px; margin: 4px 0 18px;
+  align-items: center; }
+.cb-header .cb-title, .cb-header h1.cb-title { color: var(--cb-ink) !important; }
+.cb-header .cb-subtitle { color: var(--cb-ink-2); }
+.cb-header .cb-eyebrow { color: var(--cb-ink); }
+.cb-header .cb-chip { background: transparent; border-color: rgba(26, 18, 4, .35); color: var(--cb-ink); }
+.cb-route-base { stroke: rgba(26, 18, 4, .35); }
+.cb-route-flow { stroke: var(--cb-ink); }
+.cb-route-pin { fill: var(--cb-amber); stroke: var(--cb-ink); }
+.cb-route-to .cb-route-pin { fill: var(--cb-ink); stroke: var(--cb-ink); }
+.cb-route-parcel { fill: var(--cb-ink); filter: none; }
+.st-key-toolbar { margin-bottom: 0; }
+
+/* top nav: active page in amber */
+[data-testid="stTopNavLink"][aria-current="page"] { background: var(--cb-amber) !important; }
+[data-testid="stTopNavLink"][aria-current="page"] p,
+[data-testid="stTopNavLink"][aria-current="page"] span,
+[data-testid="stTopNavLink"][aria-current="page"] [data-testid="stIconMaterial"] { color: var(--cb-ink) !important; }
+
+/* selected segment (theme switch) in amber */
+.st-key-toolbar [data-testid="stButtonGroup"] button[aria-checked="true"],
+.st-key-toolbar [data-testid="stButtonGroup"] button[kind$="Active"] {
+  background: var(--cb-amber) !important; border-color: var(--cb-amber) !important; color: var(--cb-ink) !important; }
+.st-key-toolbar [data-testid="stButtonGroup"] button[aria-checked="true"] p,
+.st-key-toolbar [data-testid="stButtonGroup"] button[kind$="Active"] p { color: var(--cb-ink) !important; }
+
+/* notes: amber marker rule, like the header */
+.cb-findings { border-left: 3px solid var(--cb-amber) !important; }
