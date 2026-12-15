@@ -20,13 +20,14 @@ _ROUTE = (
     '</svg>')
 
 
-def page_header(eyebrow: str, title: str, subtitle: str = "", chip: str = "") -> None:
+def page_header(eyebrow: str, title: str, subtitle: str = "", chip: str = "", route: bool = False) -> None:
+    """Page title panel. The route drawing appears only where `route` is set (the Overview)."""
     chip_html = f'<span class="cb-chip">{html.escape(chip)}</span>' if chip else ""
     st.markdown(
         f'<div class="cb-header"><div>'
         + (f'<div class="cb-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else '') +
         f'<h1 class="cb-title">{html.escape(title)}</h1>'
-        f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html or _ROUTE}</div>',
+        f'<div class="cb-subtitle">{html.escape(subtitle)}</div></div>{chip_html or (_ROUTE if route else "")}</div>',
         unsafe_allow_html=True)
 
 

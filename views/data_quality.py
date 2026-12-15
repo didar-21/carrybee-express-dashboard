@@ -55,6 +55,7 @@ stat_strip([
 findings([
     f"{passes} of {len(checks)} checks pass" + (f" and {fails} fail." if fails else (f"; the other {notes} is a documented note." if notes else ".")),
     f"The source tables have {fmt_int(n_missing)} missing cells and {fmt_int(n_dupkeys)} duplicate keys.",
+    "Customer and rider names are short codes in the source files (for example bmkygi, Iybd) and are shown as they are.",
 ], title="Notes")
 st.write("")
 

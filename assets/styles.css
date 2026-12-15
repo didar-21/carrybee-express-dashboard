@@ -376,3 +376,35 @@ hr { border-color: var(--cb-border) !important; }
 
 /* notes: amber marker rule, like the header */
 .cb-findings { border-left: 3px solid var(--cb-amber) !important; }
+
+/* =====================================================================
+   Review fixes: tighter top, readable small text, equal-height pairs,
+   order detail grid, SQL code without wrapping.
+   ===================================================================== */
+[data-testid="stMainBlockContainer"], .block-container { padding-top: 3.9rem !important; }
+.st-key-toolbar { padding-bottom: 6px; }
+.cb-header { padding: 16px 22px 14px; margin: 0 0 12px; min-height: 0; }
+.cb-header .cb-title, .cb-header h1.cb-title { font-size: 1.5rem !important; }
+.cb-header .cb-subtitle { margin-top: 2px; font-size: .9rem; }
+.cb-route { height: 52px; }
+.cb-card-sub { font-size: 12.5px; color: var(--cb-text-2); }
+.cb-hero-spark span, .cb-hero-detail, .cb-strip-label { color: var(--cb-text-2); }
+[data-testid="stCaptionContainer"] p { color: var(--cb-text-2) !important; font-size: 13px; }
+
+/* side-by-side cards share one height */
+[data-testid="stHorizontalBlock"] { align-items: stretch; }
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] { height: 100%; }
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [class*="st-key-card"]:only-child,
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:only-child,
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:only-child > [class*="st-key-card"] { height: 100%; }
+
+/* order detail */
+.cb-order { border: 1px solid var(--cb-border); background: var(--cb-surface); border-radius: 10px; padding: 14px 18px; }
+.cb-order-id { font-weight: 700; color: var(--cb-text); margin-bottom: 8px; }
+.cb-order dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 20px; margin: 0; }
+.cb-order dt { font-size: 12px; color: var(--cb-text-2); margin: 0; }
+.cb-order dd { margin: 2px 0 0; color: var(--cb-text); font-size: 13.5px; }
+@media (max-width: 900px) { .cb-order dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* SQL: keep the aligned columns, scroll sideways instead of wrapping */
+[data-testid="stCode"] pre, [data-testid="stCodeBlock"] pre { white-space: pre !important; overflow-x: auto; font-size: 12.5px; }

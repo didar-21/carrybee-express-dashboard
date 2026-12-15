@@ -34,3 +34,11 @@ def fmt_dt(v, with_time: bool = True) -> str:
 
 def fmt_date_range(start, end) -> str:
     return f"{fmt_dt(start, False)} – {fmt_dt(end, False)}"
+
+
+def pretty_reason(value) -> str:
+    """City Change reasons as written in the logs, in sentence case; blank or 'unknown' becomes 'Not given'."""
+    text = str(value or "").strip()
+    if not text or text.lower() in {"unknown", "nan", "none"}:
+        return "Not given"
+    return text[0].upper() + text[1:].lower()

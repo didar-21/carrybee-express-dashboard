@@ -68,8 +68,8 @@ hero_row([
          meter=meter_html(n_ok / n_parts if n_parts else 0, "var(--cb-good-text)", "sq_ok", "Query parts that ran"),
          detail="All in read-only transactions",
          help_text="Query parts (Q1A, Q1B …) that ran without error in this session."),
-    dict(label="Q1A success rate", value=f"{_succ}%" if _succ is not None else "–", color=t["delivered"],
-         key="sq_h2", tag="Q1A", detail="Delivered ÷ all orders",
+    dict(label="Q1A success rate", value=f"{float(_succ):.1f}%" if _succ is not None else "–", color=t["delivered"],
+         key="sq_h2", detail=f"Delivered ÷ all orders. The query returns {_succ}%.",
          help_text="delivery_success_rate_pct from the Q1A query."),
     dict(label="Q5 riders", value=str(_q5), color=t["breach"], key="sq_h3", tag="Q5",
          detail="Tenure over 30 days and return ratio over 20%",
@@ -137,10 +137,10 @@ for q, tab in zip(questions, tabs):
 
         for p in q.parts:
             st.write("")
-            with card(f"{q.qid}_{p.key}", f"{p.key.upper()} · {p.title}"):
-                code_col, res_col = st.columns([1, 1.1], gap="medium")
+            with card(f"{q.qid}_{p.key}", f"{p.key.upper().replace('_', ' ')} · {p.title}"):
+                code_col, res_col = st.columns([1.35, 1], gap="medium")
                 with code_col:
-                    st.code(p.sql, language="sql", line_numbers=False, wrap_lines=True)
+                    st.code(p.sql, language="sql", line_numbers=False, wrap_lines=False)
                     with st.expander("Edit this query", expanded=False):
                         edited = st.text_area("SQL", p.sql, height=260, key=f"sql_edit_{q.qid}_{p.key}",
                                               label_visibility="collapsed")

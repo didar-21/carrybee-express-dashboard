@@ -106,7 +106,7 @@ with card("oa_mix", "Outcomes and late orders for the matches",
 st.write("")
 
 table = f.sort_values("order_delivery_date", ascending=False).assign(
-    sla_status=lambda d: d["sla_breached"].map({True: "Breached", False: "Within SLA"}))[
+    sla_status=lambda d: d["sla_breached"].map({True: "Late", False: "On time"}))[
     ["order_id", "order_status", "customer_name", "delivery_man_name", "pickup_city", "delivery_city",
      "order_pickup_date", "order_delivery_date", "aging_hours", "sla_hours", "sla_status", "has_city_change"]]
 with card("orders", "Matching orders", "Select a row to see its logs"):
@@ -117,8 +117,8 @@ with card("orders", "Matching orders", "Select a row to see its logs"):
                              "delivery_man_name": "Delivery man", "pickup_city": "Pickup city",
                              "delivery_city": "Delivery city", "order_pickup_date": dt_col("Pickup time"),
                              "order_delivery_date": dt_col("Delivery time"), "aging_hours": hours_col("Aging hours"),
-                             "sla_hours": st.column_config.NumberColumn("SLA (h)"), "sla_status": "SLA status",
-                             "has_city_change": st.column_config.CheckboxColumn("City Change")})
+                             "sla_hours": st.column_config.NumberColumn("SLA (h)"), "sla_status": "SLA",
+                             "has_city_change": st.column_config.CheckboxColumn("City changed")})
     c1, c2 = st.columns([3, 1], vertical_alignment="center")
     c1.caption(f"{len(table):,} orders")
     with c2:
@@ -132,17 +132,19 @@ sel = st.selectbox("Order detail", ids, index=ids.index(default_id), key=f"oa_de
                    format_func=lambda v: f"Order {v}")
 o = facts[facts["order_id"] == sel].iloc[0]
 sc = status_colors()
-breach = "Breached" if o.sla_breached else "Within SLA"
-st.markdown(
-    f'<div class="cb-note"><b>Order {o.order_id}</b> · <span class="cb-badge">'
-    f'<span class="cb-swatch" style="background:{sc[o.order_status]}"></span>{html.escape(o.order_status)}</span> · '
-    f'{html.escape(o.customer_name)} (customer {o.customer_id}) · rider {html.escape(o.delivery_man_name)} '
-    f'({o.delivery_man_id}) · {html.escape(o.pickup_city)} → {html.escape(o.delivery_city)} ({o.route_type}) · '
-    f'picked {fmt_dt(o.order_pickup_date)} · closed {fmt_dt(o.order_delivery_date)} · '
-    f'aging <b>{o.aging_hours:.1f} h</b> vs SLA {o.sla_hours} h · <b>{breach}</b>'
-    + (f' · City Change: {html.escape(str(o.original_delivery_city))} → {html.escape(o.delivery_city)} '
-       f'({html.escape(str(o.city_change_reason))})' if o.has_city_change else "") + '</div>',
-    unsafe_allow_html=True)
+late = "Late" if o.sla_breached else "On time"
+cells = [("Status", f'<span class="cb-swatch" style="background:{sc[o.order_status]}"></span>{html.escape(o.order_status)}'),
+         ("Customer", f"{html.escape(o.customer_name)} ({o.customer_id})"),
+         ("Rider", f"{html.escape(o.delivery_man_name)} ({o.delivery_man_id})"),
+         ("Route", f"{html.escape(o.pickup_city)} → {html.escape(o.delivery_city)}, {o.route_type.lower()}"),
+         ("Picked up", fmt_dt(o.order_pickup_date)), ("Closed", fmt_dt(o.order_delivery_date)),
+         ("Aging", f"<b>{o.aging_hours:.1f} h</b> of {o.sla_hours} h SLA, <b>{late}</b>")]
+if o.has_city_change:
+    cells.append(("City change", f"{html.escape(str(o.original_delivery_city))} → {html.escape(o.delivery_city)} "
+                                 f"({html.escape(str(o.city_change_reason))})"))
+st.markdown('<div class="cb-order"><div class="cb-order-id">Order ' + str(o.order_id) + '</div><dl>'
+            + "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in cells) + '</dl></div>',
+            unsafe_allow_html=True)
 st.write("")
 try:
     logs = order_logs(int(sel))

@@ -14,7 +14,7 @@ from utils.formatting import fmt_hours, fmt_int, fmt_pct
 from utils.theme import status_colors, tokens
 
 page_header("", "Delivery overview",
-            "Outcome and SLA for every order, dated by the day it closed.")
+            "Outcome and SLA for every order, dated by the day it closed.", route=True)
 data = require("facts")
 facts = data["facts"]
 flt = filter_bar(facts, key="ov")
@@ -59,21 +59,22 @@ hero_row([
     dict(label="Late (SLA breach)", frac=k["sla_breach_rate"], color=t["breach"], key="h_breach", tag="SLA",
          detail=f"{fmt_int(k['sla_breaches'])} orders over 24 h (same city) or 48 h",
          meter=kpi_meter(k["sla_breaches"], n, "var(--cb-breach)", "m_breach", "Orders that breached their SLA", 400),
-         spark=_spark("breaches", t["breach"], "SLA breach rate"),
+         spark=_spark("breaches", t["breach"], "late rate"),
          help_text="Orders whose aging exceeded the SLA (24 h same city, 48 h outside city) ÷ all orders, "
                    "every outcome included. Lower is better."),
 ])
 
+same_city = int((view["route_type"] == "Same City").sum())
 stat_strip([
     dict(label="Orders", value=fmt_int(n), help="Distinct orders closed in the selected period"),
-    dict(label="Delivered", value=fmt_int(k["delivered"]), color=sc["Delivery"], help="order_status = Delivery"),
-    dict(label="Returned", value=fmt_int(k["returned"]), color=sc["Return"], help="order_status = Return"),
-    dict(label="Lost", value=fmt_int(k["lost"]), color=sc["Lost"],
-         help=f"order_status = Lost, {fmt_pct(k['lost_rate'])} of orders"),
-    dict(label="Late", value=fmt_int(k["sla_breaches"]), color=t["breach"],
-         help="Aging > 24 h same city / 48 h outside city"),
+    dict(label="Lost", value=fmt_pct(k["lost_rate"]), color=sc["Lost"],
+         help=f"{fmt_int(k['lost'])} orders with order_status = Lost"),
     dict(label="Avg aging", value=fmt_hours(k["avg_aging_hours"]),
          help="Mean hours from pickup to the final outcome"),
+    dict(label="Same-city orders", value=fmt_pct(same_city / n if n else float("nan")),
+         help=f"{fmt_int(same_city)} orders picked up and delivered in the same city (24 h SLA)"),
+    dict(label="City changes", value=fmt_int(int(view["has_city_change"].sum())),
+         help="Orders with a City Change log"),
 ])
 
 
@@ -109,6 +110,12 @@ def _findings() -> list[str]:
         lo_w, hi_w = rate.idxmin(), rate.idxmax()
         out.append(f"Weekly success rate ranged from {fmt_pct(rate.min())} (week of {lo_w:%d %b}) "
                    f"to {fmt_pct(rate.max())} (week of {hi_w:%d %b}).")
+    d = daily_summary(view)
+    busy = d[d["orders"] >= 5]
+    if len(busy):
+        b = busy.loc[busy["return_ratio"].idxmax()]
+        out.append(f"The worst day for returns was {b['closure_date']:%d %b}: {int(b['returned'])} of "
+                   f"{int(b['orders'])} orders came back ({fmt_pct(b['return_ratio'])}, days with 5+ orders).")
     return out
 
 
@@ -122,28 +129,16 @@ with card("mix", "Outcomes and late orders by route",
 st.write("")
 
 daily = daily_summary(view)
-c1, c2 = st.columns([1, 1.6], gap="medium")
-with c1:
-    with card("status", "Final status", "Click a bar to filter the page"):
-        clicked = charts.show(charts.status_bars(view), "ov_status", height=250, clickable=True)
-        # Act only on a new click: Plotly keeps its selection across reruns, and a stale
-        # selection must not re-apply a filter the user has just reset.
-        sel = clicked[:1]
-        if sel != st.session_state.get("ov_status_last"):
-            st.session_state["ov_status_last"] = sel
-            if sel and list(flt.statuses) != sel:
-                set_filter("statuses", sel)
-                st.rerun()
-with c2:
-    with card("daily", "Orders closed per day", ""):
-        charts.show(charts.daily_orders(daily), "ov_daily", height=250)
+with card("daily", "Orders closed per day",
+          f"Dashed line: average of {daily['orders'].mean():.1f} orders a day" if len(daily) else ""):
+    charts.show(charts.daily_orders(daily), "ov_daily", height=250)
 
 c1, c2 = st.columns(2, gap="medium")
 with c1:
     with card("outcomes", "Delivered and returned per day", ""):
         charts.show(charts.daily_outcomes(daily), "ov_outcomes", height=290)
 with c2:
-    with card("rr", "Daily return ratio", "Returns ÷ orders closed that day. The dashed line is the mean."):
+    with card("rr", "Daily return ratio", "Returns ÷ orders closed that day. Grey points are days with fewer than 5 orders."):
         charts.show(charts.daily_return_ratio(daily, k["daily_avg_return_ratio"]), "ov_rr", height=290)
 
 c1, c2 = st.columns([1.15, 1], gap="medium")
@@ -151,14 +146,9 @@ with c1:
     with card("routes", "Pickup city to delivery city", "Orders per city pair. The diagonal is same-city."):
         charts.show(charts.route_heatmap(route_matrix(view)), "ov_routes", height=420)
 with c2:
-    with card("perf", "Weekly success and SLA breach rate",
+    with card("perf", "Weekly success and late rate",
               "Weeks with fewer than 10 orders are left out."):
         charts.show(charts.weekly_performance(view), "ov_perf", height=420)
-        busy = daily[daily["orders"] >= 5]
-        best = busy.loc[busy["return_ratio"].idxmax()] if len(busy) else None
-        if best is not None:
-            insight(f"Highest daily return ratio (days with ≥ 5 orders): **{fmt_pct(best['return_ratio'])}** on "
-                    f"{best['closure_date']:%d %b %Y} ({int(best['returned'])} of {int(best['orders'])} orders).")
 
 with card("recent", "Most recent orders", "The last 15 to close"):
     recent = view.sort_values("order_delivery_date", ascending=False).head(15)
@@ -170,4 +160,4 @@ with card("recent", "Most recent orders", "The last 15 to close"):
         "pickup_city": "Pickup city", "delivery_city": "Delivery city",
         "order_pickup_date": dt_col("Picked up"), "order_delivery_date": dt_col("Closed"),
         "aging_hours": hours_col(), "sla_hours": st.column_config.NumberColumn("SLA (h)"),
-        "sla_breached": st.column_config.CheckboxColumn("SLA breached")})
+        "sla_breached": st.column_config.CheckboxColumn("Late")})

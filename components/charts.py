@@ -97,9 +97,7 @@ def daily_orders(daily: pd.DataFrame) -> go.Figure:
                            hovertemplate="%{x|%a %d %b %Y}<br>%{y} orders closed<extra></extra>"))
     avg = daily["orders"].mean()
     if len(daily):
-        fig.add_hline(y=avg, line=dict(color=t["text_3"], width=1),
-                      annotation_text=f"avg {avg:.1f}/day", annotation_position="top left",
-                      annotation_font=dict(color=t["text_2"], size=11))
+        fig.add_hline(y=avg, line=dict(color=t["text_3"], width=1, dash="dash"))
     fig.update_layout(showlegend=False, yaxis_title="Orders", bargap=0.2)
     return fig
 
@@ -117,19 +115,26 @@ def daily_outcomes(daily: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def daily_return_ratio(daily: pd.DataFrame, daily_avg: float) -> go.Figure:
+def daily_return_ratio(daily: pd.DataFrame, daily_avg: float, min_orders: int = 5) -> go.Figure:
+    """Daily return ratio. Days with fewer than `min_orders` closures are drawn as grey points
+    off the line: one return out of two orders would otherwise read as a 50% spike."""
     t, sc = tokens(), status_colors()
-    fig = go.Figure(go.Scatter(
-        x=daily["closure_date"], y=daily["return_ratio"], mode="lines+markers", name="Return ratio",
-        line=dict(color=sc["Return"], width=2), marker=dict(size=5),
-        customdata=np.stack([daily["returned"], daily["orders"]], axis=1) if len(daily) else None,
-        hovertemplate="%{x|%d %b %Y}<br>%{y:.1%} (%{customdata[0]} of %{customdata[1]})<extra></extra>"))
+    fig = go.Figure()
+    for part, name, color, mode in ((daily[daily["orders"] >= min_orders], "Return ratio", sc["Return"], "lines+markers"),
+                                    (daily[daily["orders"] < min_orders], f"Under {min_orders} orders", t["neutral_mark"], "markers")):
+        if part.empty:
+            continue
+        fig.add_trace(go.Scatter(
+            x=part["closure_date"], y=part["return_ratio"], mode=mode, name=name,
+            line=dict(color=color, width=2), marker=dict(size=6, color=color),
+            customdata=np.stack([part["returned"], part["orders"]], axis=1),
+            hovertemplate="%{x|%d %b %Y}<br>%{y:.1%} (%{customdata[0]} of %{customdata[1]})<extra>" + name + "</extra>"))
     if not np.isnan(daily_avg):
         fig.add_hline(y=daily_avg, line=dict(color=t["text_3"], width=1),
                       annotation_text=f"daily average {daily_avg:.1%}", annotation_position="top left",
                       annotation_font=dict(color=t["text_2"], size=11))
     _pct_axis(fig)
-    fig.update_layout(showlegend=False)
+    fig.update_layout(showlegend=len(fig.data) > 1)
     return fig
 
 
@@ -140,8 +145,10 @@ def route_heatmap(matrix: pd.DataFrame) -> go.Figure:
     # Zero cells take the surface colour so empty routes recede; non-zero cells use the ramp.
     scale = [[0, t["surface_solid"]]] + [[0.0001 + i * (0.9999 / (len(seq) - 1)), c] for i, c in enumerate(seq)]
     z = matrix.values
+    nz = z[z > 0]
+    zmax = float(np.percentile(nz, 95)) if nz.size else 1.0
     fig = go.Figure(go.Heatmap(
-        z=z, x=list(matrix.columns), y=list(matrix.index), colorscale=scale, xgap=2, ygap=2,
+        z=z, x=list(matrix.columns), y=list(matrix.index), colorscale=scale, xgap=2, ygap=2, zmin=0, zmax=zmax,
         text=np.where(z > 0, z.astype(str), ""), texttemplate="%{text}", textfont=dict(size=10),
         colorbar=dict(thickness=10, outlinewidth=0, tickfont=dict(color=t["text_2"]), title=dict(text="Orders", font=dict(color=t["text_2"], size=11))),
         hovertemplate="Pickup %{y} → Delivery %{x}<br>%{z} orders<extra></extra>"))
@@ -165,7 +172,7 @@ def weekly_performance(facts: pd.DataFrame, min_orders: int = 10) -> go.Figure:
     w = w[w["orders"] >= min_orders]
     fig = go.Figure()
     for col, name, color in (("success_rate", "Delivery success rate", t["series"][0]),
-                             ("breach_rate", "SLA breach rate", t["breach"])):
+                             ("breach_rate", "Late rate", t["breach"])):
         fig.add_trace(go.Scatter(x=w["week"], y=w[col], name=name, mode="lines+markers",
                                  line=dict(color=color, width=2), marker=dict(size=7),
                                  customdata=w[["orders"]].values,
@@ -204,6 +211,33 @@ def rate_compare(perf: pd.DataFrame, cat: str, cols: list[tuple[str, str]], over
     return fig
 
 
+def rate_dots(perf: pd.DataFrame, cat: str, overall: dict) -> go.Figure:
+    """Success, return and late rate per category on one % axis: one row per category, one dot per
+    rate, a thin line joining them, and dashed lines at the overall rates. Rows sorted by success."""
+    t = tokens()
+    d = perf.sort_values(["success_rate", "orders"], ascending=[True, True])
+    series = (("success_rate", "Success", t["delivered"]), ("return_rate", "Returned", t["returned"]),
+              ("sla_breach_rate", "Late", t["breach"]))
+    fig = go.Figure()
+    lo = d[[c for c, _, _ in series]].min(axis=1)
+    hi = d[[c for c, _, _ in series]].max(axis=1)
+    fig.add_trace(go.Scatter(x=np.column_stack([lo, hi, np.full(len(d), np.nan)]).ravel(),
+                             y=np.repeat(d[cat].astype(str).values, 3), mode="lines",
+                             line=dict(color=t["grid"], width=2), hoverinfo="skip", showlegend=False))
+    for col, name, color in series:
+        fig.add_trace(go.Scatter(x=d[col], y=d[cat].astype(str), mode="markers", name=name,
+                                 marker=dict(size=11, color=color, line=dict(color=t["surface_solid"], width=1.5)),
+                                 customdata=d[["orders"]].values,
+                                 hovertemplate="%{y}: %{x:.1%} " + name.lower() + " (n=%{customdata[0]})<extra></extra>"))
+        key = {"success_rate": "success_rate", "return_rate": "return_rate", "sla_breach_rate": "sla_breach_rate"}[col]
+        if overall and key in overall and np.isfinite(overall[key]):
+            fig.add_vline(x=overall[key], line=dict(color=color, width=1, dash="dot"), opacity=0.7)
+    _pct_axis(fig, "x", [0, 1])
+    fig.update_layout(yaxis=dict(showgrid=False, ticksuffix="  "), xaxis=dict(showgrid=True, gridcolor=t["grid"]),
+                      margin=dict(l=8, r=16, t=36, b=8))
+    return fig
+
+
 def scatter_riders(riders: pd.DataFrame, x: str, y: str, x_title: str, y_title: str,
                    flag_col: str | None = None, flag_name: str = "Flagged", y_threshold: float | None = None,
                    x_threshold: float | None = None) -> go.Figure:
@@ -211,7 +245,7 @@ def scatter_riders(riders: pd.DataFrame, x: str, y: str, x_title: str, y_title: 
     t = tokens()
     d = riders.dropna(subset=[x, y])
     fig = go.Figure()
-    groups = [(d[~d[flag_col]], "Other riders", t["series"][0]), (d[d[flag_col]], flag_name, t["series"][1])] \
+    groups = [(d[~d[flag_col]], "Other riders", t["neutral_mark"]), (d[d[flag_col]], flag_name, t["series"][6])] \
         if flag_col else [(d, "Riders", t["series"][0])]
     for g, name, color in groups:
         fig.add_trace(go.Scatter(
@@ -223,11 +257,11 @@ def scatter_riders(riders: pd.DataFrame, x: str, y: str, x_title: str, y_title: 
                            "%{customdata[4]} returned of %{customdata[3]} orders<extra></extra>")))
     if y_threshold is not None:
         fig.add_hline(y=y_threshold, line=dict(color=t["text_3"], width=1),
-                      annotation_text=f"{y_threshold:.0%} return ratio", annotation_position="top left",
+                      annotation_text=f"{y_threshold:.0%} return ratio", annotation_position="bottom right",
                       annotation_font=dict(color=t["text_2"], size=11))
     if x_threshold is not None:
         fig.add_vline(x=x_threshold, line=dict(color=t["text_3"], width=1),
-                      annotation_text=f"{x_threshold:g} days", annotation_position="bottom right",
+                      annotation_text=f"{x_threshold:g} days", annotation_position="top right",
                       annotation_font=dict(color=t["text_2"], size=11))
     _pct_axis(fig)
     fig.update_layout(xaxis=dict(title=x_title, showgrid=True, gridcolor=t["grid"]), yaxis_title=y_title)

@@ -15,7 +15,7 @@ from components.page_data import require
 from components.progress import kpi_meter
 from services.rider_service import q5_flags, reference_date, rider_table
 from utils.calculations import group_performance, kpis
-from utils.formatting import fmt_int, fmt_pct
+from utils.formatting import fmt_int, fmt_pct, pretty_reason
 from utils.theme import tokens
 
 MIN_CITY, MIN_ROUTE, MIN_RIDER = 20, 10, 5
@@ -62,6 +62,7 @@ slow_routes = routes[routes["excess_late"] >= 1].sort_values("excess_late", asce
 
 # ---------------------------------------------------------------- city changes
 cc = view[view["has_city_change"]].merge(events, on="order_id", how="left", suffixes=("", "_ev"))
+cc["city_change_reason"] = cc["city_change_reason"].map(pretty_reason)
 reasons = pd.DataFrame()
 if len(cc):
     reasons = cc.groupby("city_change_reason").agg(
@@ -138,13 +139,15 @@ with c2:
         else:
             tbl = review_cities[["delivery_city", "orders", "sla_breach_rate", "excess_late",
                                  "return_rate", "excess_returns"]].head(8)
-            tbl = tbl.assign(sla_breach_rate=tbl["sla_breach_rate"] * 100, return_rate=tbl["return_rate"] * 100)
+            tbl = tbl.assign(sla_breach_rate=tbl["sla_breach_rate"] * 100, return_rate=tbl["return_rate"] * 100,
+                             excess_late=tbl["excess_late"].where(tbl["excess_late"] > 0),
+                             excess_returns=tbl["excess_returns"].where(tbl["excess_returns"] > 0))
             data_table(tbl, key="ac_city_t", export_name="cities_to_review", column_config={
                 "delivery_city": "City", "orders": "Orders",
-                "sla_breach_rate": st.column_config.NumberColumn("Late", format="%.1f%%"),
-                "excess_late": st.column_config.NumberColumn("Late above net.", format="%.1f"),
+                "sla_breach_rate": st.column_config.NumberColumn("Late rate", format="%.1f%%"),
+                "excess_late": st.column_config.NumberColumn("Late above all", format="%.1f", help="Blank: at or below the rate for all orders"),
                 "return_rate": st.column_config.NumberColumn("Returned", format="%.1f%%"),
-                "excess_returns": st.column_config.NumberColumn("Returns above net.", format="%.1f")})
+                "excess_returns": st.column_config.NumberColumn("Returns above all", format="%.1f", help="Blank: at or below the rate for all orders")})
 
 c1, c2 = st.columns(2, gap="medium")
 with c1:
@@ -170,7 +173,7 @@ with c2:
                        export_name="city_change_reasons", column_config={
                            "city_change_reason": "Reason", "orders": "Orders",
                            "return_rate": st.column_config.NumberColumn("Returned", format="%.1f%%"),
-                           "late_rate": st.column_config.NumberColumn("Late", format="%.1f%%")})
+                           "late_rate": st.column_config.NumberColumn("Late rate", format="%.1f%%")})
 
 note("\"Above network\" is the group's count minus what the network rate for the same number of orders "
      "would give. It ranks where to look first; it is not a forecast or a target.")

@@ -39,10 +39,11 @@ def filter_bar(facts: pd.DataFrame, show_status: bool = True, show_city: bool = 
     lo, hi = facts["closure_date"].min().date(), facts["closure_date"].max().date()
     cities = sorted(facts["delivery_city"].unique())
     spec = [1.25] + ([1.6] if show_city else []) + ([1.3] if show_status else []) + [0.45]
+    n_fields = len(spec) - 1
     if len(spec) < 4:
-        spec.insert(-1, 4 - len(spec))       # spacer keeps the date control a sensible width
+        spec.append(4 - len(spec))           # spacer after Reset, so Reset sits next to the filters
     cols = st.columns(spec, gap="small", vertical_alignment="bottom")
-    slot = iter(cols[1:-1])
+    slot = iter(cols[1:n_fields])
     with cols[0]:
         wk = "_w_gf_dates"
         st.session_state.setdefault(wk, st.session_state["gf_dates"])
@@ -61,7 +62,7 @@ def filter_bar(facts: pd.DataFrame, show_status: bool = True, show_city: bool = 
             st.session_state.setdefault(wk, st.session_state["gf_statuses"])
             st.multiselect("Final status", ORDER_STATUSES, key=wk, placeholder="All statuses",
                            on_change=_copy, args=(wk, "gf_statuses"))
-    with cols[-1]:
+    with cols[n_fields]:
         st.button("Reset", key=f"{key}_reset", on_click=reset_filters, width="stretch",
                   help="Clear all filters")
     return current_filter(show_status=show_status, show_city=show_city)

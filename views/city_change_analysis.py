@@ -16,7 +16,7 @@ from components.progress import kpi_meter, outcome_sla_panel
 from config.database import safe_error
 from services.order_service import order_logs
 from utils.calculations import ORDER_STATUSES, kpis
-from utils.formatting import fmt_hours, fmt_int, fmt_pct
+from utils.formatting import fmt_hours, fmt_int, fmt_pct, pretty_reason
 from utils.theme import status_colors, tokens
 
 data = require("facts", "city_change")
@@ -27,6 +27,7 @@ page_header("", "City changes",
 flt = filter_bar(facts, key="cc")
 view = flt.apply(facts)
 cc = view[view["has_city_change"]].merge(events, on="order_id", how="left", suffixes=("", "_ev"))
+cc["city_change_reason"] = cc["city_change_reason"].map(pretty_reason)
 st.caption(f"**{len(cc):,}** City Change orders in the current filter · {describe(flt, facts)}")
 if cc.empty:
     empty_state("No City Change orders match the current filters.")
@@ -68,7 +69,7 @@ _d = k["success_rate"] - net["success_rate"]
 _f.append(f"Success rate after a city change is {fmt_pct(k['success_rate'])}, against {fmt_pct(net['success_rate'])} "
           f"for all orders.")
 _l = k["sla_breach_rate"] - net["sla_breach_rate"]
-_f.append(f"Their SLA breach rate is {fmt_pct(k['sla_breach_rate'])}, {abs(_l) * 100:.1f} points "
+_f.append(f"Their late rate is {fmt_pct(k['sla_breach_rate'])}, {abs(_l) * 100:.1f} points "
           f"{'above' if _l >= 0 else 'below'} all orders.")
 findings(_f, title="Notes")
 st.write("")
@@ -102,7 +103,7 @@ c1, c2 = st.columns([1.2, 1], gap="medium")
 with c1:
     with card("aging", "Aging by final status", "One dot per order. Lines mark the 24 h and 48 h SLA."):
         charts.show(charts.aging_box(cc, "order_status", ORDER_STATUSES, sc, charts.STATUS_LABEL), "cc_aging",
-                    height=360)
+                    height=420)
 with c2:
     with card("compare", "Aging: city change vs other orders", "Hours from pickup to final status"):
         other = view[~view["has_city_change"]]
@@ -112,25 +113,27 @@ with c2:
         data_table(cmp_df, key="cc_cmp", column_config={
             "group": "Group", "orders": "Orders", "mean_aging": hours_col("Mean aging (h)"),
             "median_aging": hours_col("Median aging (h)"),
-            "breach_rate": st.column_config.NumberColumn("SLA breach rate", format="percent")})
+            "breach_rate": st.column_config.NumberColumn("Late rate", format="percent")})
         if len(other):
-            insight(f"City Change orders take **{fmt_hours(cc['aging_hours'].mean())}** on average versus "
-                    f"{fmt_hours(other['aging_hours'].mean())} for other orders.")
+            st.markdown(f"- City change orders take {fmt_hours(cc['aging_hours'].mean())} on average, against "
+                        f"{fmt_hours(other['aging_hours'].mean())} for other orders.")
         flows = cc.groupby(["from_city", "to_city"]).size().sort_values(ascending=False)
         if len(flows):
             (a, b), n = flows.index[0], flows.iloc[0]
-            insight(f"Most frequent change: **{a} → {b}** ({n} orders).")
+            st.markdown(f"- The most frequent change is {a} → {b} ({n} orders).")
+        st.markdown(f"- {fmt_pct(cc['sla_breached'].mean())} of city change orders were late, against "
+                    f"{fmt_pct(other['sla_breached'].mean() if len(other) else float('nan'))} of the rest.")
 
 with card("table", "City Change orders", "One row per order (the first City Change log if there were several)"):
     tbl = cc[["order_id", "city_change_reason", "from_city", "to_city", "pickup_city", "order_status", "aging_hours",
-              "sla_hours", "sla_breached", "city_change_time", "order_pickup_date", "order_delivery_date"]] \
+              "sla_breached", "city_change_time", "order_delivery_date"]] \
         .sort_values("order_id")
     data_table(tbl, key="cc_table", export_name="city_change_orders", searchable=True, column_config={
         "order_id": st.column_config.NumberColumn("Order ID", format="%d"), "city_change_reason": "Reason",
         "from_city": "Original city", "to_city": "New city", "pickup_city": "Pickup city",
         "order_status": "Final status", "aging_hours": hours_col("Aging (h)"),
         "sla_hours": st.column_config.NumberColumn("SLA (h)"),
-        "sla_breached": st.column_config.CheckboxColumn("SLA breached"),
+        "sla_breached": st.column_config.CheckboxColumn("Late"),
         "city_change_time": dt_col("Changed at"), "order_pickup_date": dt_col("Picked up"),
         "order_delivery_date": dt_col("Closed")})
 

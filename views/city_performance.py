@@ -39,16 +39,18 @@ hero_row([
                          f"{best['delivery_city']}: delivered orders", 300),
          detail=f"{best['delivery_city']}, {fmt_int(best['delivered'])} of {fmt_int(best['orders'])}. All cities: {fmt_pct(overall['success_rate'])}",
          help_text="City with the highest delivery success rate (delivered ÷ orders closed in that delivery_city)."),
-    dict(label="Highest SLA breach rate", frac=worst_sla["sla_breach_rate"], color=t["breach"], key="cp_h2",
+    dict(label="Highest late rate", frac=worst_sla["sla_breach_rate"], color=t["breach"], key="cp_h2",
          tag=worst_sla["delivery_city"],
          meter=kpi_meter(int(worst_sla["sla_breaches"]), int(worst_sla["orders"]), "var(--cb-breach)", "cp_worst",
                          f"{worst_sla['delivery_city']}: orders that breached their SLA", 370),
          detail=f"{worst_sla['delivery_city']}, {fmt_int(worst_sla['sla_breaches'])} late. All cities: {fmt_pct(overall['sla_breach_rate'])}",
          help_text="City with the highest SLA breach rate (aging above 24 h same city / 48 h outside)."),
-    dict(label="Best minus worst success", value=f"{(best['success_rate'] - weakest['success_rate']) * 100:.1f} pts",
-         color=t["returned"], key="cp_h3", tag="Spread",
-         detail=f"Lowest is {weakest['delivery_city']} at {fmt_pct(weakest['success_rate'])}",
-         help_text="Difference in delivery success rate between the best and the weakest delivery city, in percentage points."),
+    dict(label="Lowest success rate", frac=weakest["success_rate"], color=t["returned"], key="cp_h3",
+         meter=kpi_meter(int(weakest["delivered"]), int(weakest["orders"]), "var(--cb-returned)", "cp_weak",
+                         f"{weakest['delivery_city']}: delivered orders", 440),
+         detail=f"{weakest['delivery_city']}, {(best['success_rate'] - weakest['success_rate']) * 100:.1f} points "
+                f"below {best['delivery_city']}",
+         help_text="City with the lowest delivery success rate, and its gap to the best city in percentage points."),
 ])
 stat_strip([
     dict(label="Cities", value=fmt_int(len(perf)), help="Distinct delivery_city values"),
@@ -63,14 +65,14 @@ findings([
     f"{fmt_pct(busiest['orders'] / overall['total_orders'])} of the total.",
     f"Success rate ranges from {fmt_pct(weakest['success_rate'])} in {weakest['delivery_city']} to "
     f"{fmt_pct(best['success_rate'])} in {best['delivery_city']}.",
-    f"{len(above)} of {len(perf)} cities have an SLA breach rate above the overall {fmt_pct(overall['sla_breach_rate'])}.",
+    f"{len(above)} of {len(perf)} cities have a late rate above the overall {fmt_pct(overall['sla_breach_rate'])}.",
 ], title="Notes")
 st.write("")
 
 if "cp_city" not in st.session_state:
     st.session_state["cp_city"] = perf.sort_values("orders").iloc[-1]["delivery_city"]
 
-c1, c2 = st.columns([1, 1.5], gap="medium")
+c1, c2 = st.columns([1, 1.25], gap="medium")
 with c1:
     with card("orders", "Orders per city", "Click a bar to open that city below"):
         clicked = charts.show(
@@ -85,14 +87,9 @@ with c1:
                 st.session_state["cp_city_select"] = sel_click[0]   # selectbox is created later in the run
                 st.rerun()
 with c2:
-    with card("outcomes", "Delivered, returned and lost per city", "Busiest city first"):
-        charts.show(charts.outcome_grouped(perf, "delivery_city"), "cp_outcomes", height=430)
-
-with card("rates", "Success, return and SLA breach rate per city", ""):
-    charts.show(charts.rate_compare(perf, "delivery_city", [("success_rate", "Success rate"),
-                                                             ("return_rate", "Return rate"),
-                                                             ("sla_breach_rate", "SLA breach rate")]),
-                "cp_rates", height=340)
+    with card("rates", "Success, returned and late rate per city",
+              "Sorted by success. Dotted lines are the rates for all cities."):
+        charts.show(charts.rate_dots(perf, "delivery_city", overall), "cp_rates", height=430)
 
 with card("rank", "City ranking", "By success rate. Ties go to the city with more orders."):
     table = perf[["rank", "delivery_city", "orders", "delivered", "returned", "lost", "success_rate",
@@ -102,9 +99,9 @@ with card("rank", "City ranking", "By success rate. Ties go to the city with mor
         "orders": "Orders", "delivered": "Delivered", "returned": "Returned", "lost": "Lost",
         "success_rate": st.column_config.ProgressColumn("Success rate", format="percent", min_value=0, max_value=1),
         "return_rate": st.column_config.ProgressColumn("Return rate", format="percent", min_value=0, max_value=1),
-        "sla_breaches": "SLA breaches",
-        "sla_breach_rate": st.column_config.ProgressColumn("SLA breach rate", format="percent", min_value=0,
-                                                           max_value=1, help="Breaches ÷ all orders in the city"),
+        "sla_breaches": "Late",
+        "sla_breach_rate": st.column_config.ProgressColumn("Late rate", format="percent", min_value=0,
+                                                           max_value=1, help="Late orders ÷ all orders in the city"),
         "avg_aging_hours": st.column_config.NumberColumn("Avg aging (h)", format="%.1f")})
     note("There is no map because the dataset has no coordinates.")
 
@@ -119,23 +116,27 @@ if sel != st.session_state["cp_city"]:
 city_view = view[view["delivery_city"] == sel]
 ck = kpis(city_view)
 kpi_row([
-    dict(label=f"{sel} · Orders", value=fmt_int(ck["total_orders"]), icon="box",
-         foot=f"{(city_view['route_type'] == 'Same City').sum()} same-city · "
+    dict(label=f"{sel}: orders", value=fmt_int(ck["total_orders"]), icon="box",
+         foot=f"{(city_view['route_type'] == 'Same City').sum()} same-city, "
               f"{(city_view['route_type'] == 'Outside City').sum()} outside"),
-    dict(label="Success Rate", value=fmt_pct(ck["success_rate"]), icon="check",
+    dict(label="Success rate", value=fmt_pct(ck["success_rate"]), icon="check",
          meter=kpi_meter(ck["delivered"], ck["total_orders"], "var(--cb-delivered)", "cpc_s", f"{sel}: delivered orders"),
-         foot=f"{ck['delivered']} delivered · network {fmt_pct(overall['success_rate'])}"),
-    dict(label="Return Rate", value=fmt_pct(ck["return_rate"]), icon="undo",
+         foot=f"{ck['delivered']} delivered. All cities: {fmt_pct(overall['success_rate'])}"),
+    dict(label="Return rate", value=fmt_pct(ck["return_rate"]), icon="undo",
          meter=kpi_meter(ck["returned"], ck["total_orders"], "var(--cb-returned)", "cpc_r", f"{sel}: returned orders", 370),
-         foot=f"{ck['returned']} returned · {ck['lost']} lost"),
-    dict(label="SLA Breach Rate", value=fmt_pct(ck["sla_breach_rate"]), icon="clock",
+         foot=f"{ck['returned']} returned, {ck['lost']} lost"),
+    dict(label="Late rate", value=fmt_pct(ck["sla_breach_rate"]), icon="clock",
          meter=kpi_meter(ck["sla_breaches"], ck["total_orders"], "var(--cb-breach)", "cpc_b",
                          f"{sel}: orders that breached their SLA", 440),
-         foot=f"{ck['sla_breaches']} breaches · avg aging {fmt_hours(ck['avg_aging_hours'])}"),
+         foot=f"{ck['sla_breaches']} late, avg aging {fmt_hours(ck['avg_aging_hours'])}"),
 ], key="cp_city")
 st.write("")
-with card("city_mix", f"{sel}: outcome mix and SLA breaches",
-          "Shares of this city's orders. A breach is aging above the SLA; lower is better."):
+with card("city_mix", f"{sel}: outcomes and late orders by route",
+          "SLA is 24 h within a city and 48 h between cities."):
+    src = city_view.groupby("pickup_city").size().sort_values(ascending=False)
+    if len(src):
+        st.caption(f"Most {sel} orders were picked up in {src.index[0]} ({src.iloc[0]} of {len(city_view)}). "
+                   f"Success rate {fmt_pct(ck['success_rate'])} against {fmt_pct(overall['success_rate'])} for all cities.")
     outcome_sla_panel(city_view, "cp_city")
 st.write("")
 c1, c2 = st.columns([1.4, 1], gap="medium")
@@ -151,8 +152,3 @@ with c2:
             "delivery_man_name": "Delivery man", "orders": "Orders", "delivered": "Delivered",
             "return_ratio": pct_col("Return ratio"),
             "q5_flag": st.column_config.CheckboxColumn("Q5 flag", help="Tenure > 30 days and return ratio > 20%")})
-src = city_view.groupby("pickup_city").size().sort_values(ascending=False)
-if len(src):
-    insight(f"Most {sel} orders were picked up in **{src.index[0]}** ({src.iloc[0]} of {len(city_view)}). "
-            f"Its success rate is **{fmt_pct(ck['success_rate'])}** against a network rate of "
-            f"{fmt_pct(overall['success_rate'])}.")
