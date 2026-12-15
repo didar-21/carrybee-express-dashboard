@@ -65,6 +65,23 @@ FONT_STACK = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
 MONO_STACK = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 
 
+def current_design() -> str:
+    """Optional design sample (?design=<name>), loaded from assets/designs/<name>.css after the base CSS.
+    Only names of existing files are accepted; the choice is kept across page changes."""
+    import re
+    d = st.query_params.get("design", st.session_state.get("design", ""))
+    d = d if re.fullmatch(r"[a-z0-9_-]{1,32}", d or "") and (ASSETS_DIR / "designs" / f"{d}.css").exists() else ""
+    st.session_state["design"] = d
+    if d and st.query_params.get("design") != d:
+        st.query_params["design"] = d
+    return d
+
+
+def design_css() -> str:
+    d = current_design()
+    return "\n" + (ASSETS_DIR / "designs" / f"{d}.css").read_text(encoding="utf-8") if d else ""
+
+
 def current_theme() -> str:
     t = st.query_params.get("theme", st.session_state.get("theme", "dark"))
     t = t if t in THEMES else "dark"
@@ -93,6 +110,7 @@ def inject_css() -> None:
     t = tokens()
     variables = "\n".join(f"  --cb-{k.replace('_', '-')}: {v};" for k, v in t.items() if isinstance(v, str))
     css = "\n".join((ASSETS_DIR / name).read_text(encoding="utf-8") for name in ("styles.css", "motion.css", "section_expand.css"))
+    css += design_css()
     fonts = "@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap');"
     st.html(f"<style>{fonts}\n:root {{\n{variables}\n  --cb-font: {FONT_STACK};\n  --cb-mono: {MONO_STACK};\n}}\n{css}</style>")
 

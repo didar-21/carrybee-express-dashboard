@@ -42,6 +42,7 @@ apply_plotly_defaults()
 
 PAGES = [
     st.Page("views/overview.py", title="Overview", icon=":material/dashboard:", url_path="overview", default=True),
+    st.Page("views/actions.py", title="Action list", icon=":material/checklist:", url_path="actions"),
     st.Page("views/city_performance.py", title="Cities", icon=":material/location_city:",
             url_path="city-performance"),
     st.Page("views/delivery_man_performance.py", title="Riders", icon=":material/two_wheeler:",
