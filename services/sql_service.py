@@ -155,17 +155,14 @@ def _i4(r):
     if a is None or not len(a):
         return []
     cities = a.delivery_city.nunique()
-    extra = a.groupby("delivery_city").size()
-    tied = extra[extra > 3]
+    per_city = a.groupby("delivery_city").size()
     leader = a.sort_values("delivered_order_count", ascending=False).iloc[0]
     out = [f"{len(a)} rider rows across {cities} delivery cities. The highest single count is "
            f"{leader.delivery_man_name} (ID {leader.delivery_man_id}) with {leader.delivered_order_count} deliveries "
            f"in {leader.delivery_city}."]
-    out.append("No ties pushed a city beyond three riders." if tied.empty else
-               f"Ties share a rank, so {', '.join(tied.index)} return more than three riders.")
-    short = extra[extra < 3]
+    short = per_city[per_city < 3]
     if len(short):
-        out.append(f"{', '.join(short.index)} have fewer than three riders with deliveries.")
+        out.append(f"{', '.join(short.index)} have fewer than three assigned riders.")
     return out
 
 
@@ -226,8 +223,7 @@ QUESTIONS: list[Question] = [
     Question("Q4", "q4_top_delivery_men.sql", "Top 3 Delivery Men per Delivery City",
              "Find the top three delivery men in each delivery city based on delivered order count.",
              ["Delivered order count = orders with `order_status = 'Delivery'` in that `delivery_city`.",
-              "`DENSE_RANK()`: tied riders share a rank and all riders with rank ≤ 3 are returned, so a city can "
-              "show more than three rows. No arbitrary tie-breaker is applied."],
+              "Ties go to higher delivery success, then fewer SLA breaches, then lower rider ID."],
              interpret=_i4),
     Question("Q5", "q5_rider_tenure_return.sql", "Delivery Men with Tenure > 30 Days and Return Ratio > 20%",
              "Identify delivery men whose tenure is greater than 30 days and whose return ratio is greater than 20%.",

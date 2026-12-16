@@ -196,10 +196,13 @@ def rider_performance(facts: pd.DataFrame, riders: pd.DataFrame, reference_date)
 
 
 def top_n_per_city(facts: pd.DataFrame, riders: pd.DataFrame, n: int = 3) -> pd.DataFrame:
-    """Q4 rule: DENSE_RANK of delivered orders per delivery_city; tied riders share a rank."""
-    d = facts[facts["order_status"] == STATUS_DELIVERED]
-    c = d.groupby(["delivery_city", "delivery_man_id"]).size().rename("delivered_order_count").reset_index()
-    c["rank"] = c.groupby("delivery_city")["delivered_order_count"].rank(method="dense", ascending=False).astype(int)
+    """Rank up to n assigned riders per delivery city, with deterministic tie-breaks."""
+    c = group_performance(facts, ["delivery_city", "delivery_man_id"]).rename(
+        columns={"delivered": "delivered_order_count"})
+    c = c.sort_values(
+        ["delivery_city", "delivered_order_count", "success_rate", "sla_breaches", "delivery_man_id"],
+        ascending=[True, False, False, True, True])
+    c["rank"] = c.groupby("delivery_city").cumcount() + 1
     c = c[c["rank"] <= n].merge(
         riders.rename(columns={"id": "delivery_man_id", "name": "delivery_man_name"})[["delivery_man_id", "delivery_man_name"]],
         on="delivery_man_id")

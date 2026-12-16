@@ -124,7 +124,7 @@ def test_q3_mismatch_and_malformed_addresses(fx):
 def test_q4_ranks_delivered_orders_per_city(fx):
     q4 = run(fx, part("Q4", "q4"))
     assert q4[["delivery_city", "delivery_man_id", "delivered_order_count", "rank"]].values.tolist() == [
-        ["Dhaka", 10, 2, 1], ["Sylhet", 12, 3, 1]]
+        ["Dhaka", 10, 2, 1], ["Sylhet", 12, 3, 1], ["Sylhet", 11, 0, 2]]
 
 
 def test_q5_tenure_and_return_ratio(fx):
@@ -190,6 +190,7 @@ def test_parity_q4_q5(real):
     f = calc.add_order_metrics(xl["orders"])
     exp = calc.top_n_per_city(f, xl["delivery_men"])
     got = run(conn, part("Q4", "q4"))
+    assert got.groupby("delivery_city").size().tolist() == [3] * 12
     assert got[["delivery_city", "delivery_man_id", "delivered_order_count", "rank"]].values.tolist() == \
         exp[["delivery_city", "delivery_man_id", "delivered_order_count", "rank"]].values.tolist()
     rp = calc.rider_performance(f, xl["delivery_men"], f["order_delivery_date"].max())

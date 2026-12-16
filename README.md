@@ -34,7 +34,7 @@ Every section that holds a graph (a chart, an outcome bar or progress meters) ha
 | Q1 delivery success rate · daily avg return ratio · SLA breaches | 67.57 % · 28.55 % · 282 orders |
 | Q2 customers with > 1 delivered order in the last 7 days | 23 |
 | Q3 customers who received an order outside their registered city | 66 |
-| Q4 top-3 delivery men per city (DENSE_RANK, ties kept) | 40 rows across 12 cities |
+| Q4 top-3 delivery men per delivery city | 36 rows across 12 cities |
 | Q5 delivery men with tenure > 30 days and return ratio > 20 % | 32 |
 | Q6 City Change orders · of which returned | 111 · 26 |
 

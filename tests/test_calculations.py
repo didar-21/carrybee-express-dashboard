@@ -126,22 +126,28 @@ def test_city_mismatch_distinct_customers():
 
 
 # ------------------------------------------------------------------ riders
-def test_top_three_dense_rank_keeps_ties():
+def test_top_three_resolves_ties_by_success_breaches_and_id():
     riders = pd.DataFrame({"id": [1, 2, 3, 4, 5], "name": list("abcde")})
-    rows, oid = [], 0
-    for rider, n in [(1, 5), (2, 4), (3, 4), (4, 2), (5, 1)]:
-        for _ in range(n):
-            oid += 1
-            rows.append(order(oid, "Delivery", rider=rider))
+    rows = [
+        order(1, "Delivery", rider=1),
+        order(2, "Return", rider=1),
+        order(3, "Delivery", rider=2, hours=30),
+        order(4, "Delivery", rider=3),
+        order(5, "Delivery", rider=4),
+        order(6, "Lost", rider=5),
+    ]
     top = calc.top_n_per_city(facts(rows), riders, 3)
-    assert top["delivery_man_id"].tolist() == [1, 2, 3, 4]
-    assert top["rank"].tolist() == [1, 2, 2, 3]
+    assert top["delivery_man_id"].tolist() == [3, 4, 2]
+    assert top["rank"].tolist() == [1, 2, 3]
+    assert top["delivered_order_count"].tolist() == [1, 1, 1]
 
 
 def test_top_three_counts_delivered_only():
     riders = pd.DataFrame({"id": [1, 2], "name": ["a", "b"]})
     f = facts([order(1, "Return", rider=1), order(2, "Return", rider=1), order(3, "Delivery", rider=2)])
-    assert calc.top_n_per_city(f, riders)["delivery_man_id"].tolist() == [2]
+    top = calc.top_n_per_city(f, riders)
+    assert top["delivery_man_id"].tolist() == [2, 1]
+    assert top["delivered_order_count"].tolist() == [1, 0]
 
 
 def test_tenure_days_uses_calendar_dates():

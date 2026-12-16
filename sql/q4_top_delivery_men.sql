@@ -1,35 +1,31 @@
--- =====================================================================
--- Q4. Top 3 delivery men per delivery city by delivered order count
--- Assumptions:
---  * Performance = number of orders with order_status = 'Delivery' that the
---    rider delivered in that delivery_city.
---  * Ties: DENSE_RANK(). Riders with the same delivered count share a rank,
---    and every rider with rank <= 3 is returned, so a city can return more
---    than three rows when there are ties. No arbitrary tie-breaker is used.
---  * Riders with zero deliveries in a city are not ranked there.
--- =====================================================================
+-- Q4. Top 3 delivery men per delivery city by delivered order count.
+-- Break equal counts by success rate, fewer SLA breaches, then rider ID.
 
 -- @part: q4 | Top 3 delivery men per delivery city
-WITH delivered AS (
-    SELECT o.delivery_city,
-           o.delivery_man_id,
-           COUNT(*) AS delivered_order_count
-    FROM orders o
-    WHERE o.order_status = 'Delivery'
-    GROUP BY o.delivery_city, o.delivery_man_id
+WITH city_riders AS (
+    SELECT delivery_city,
+           delivery_man_id,
+           COUNT(*) FILTER (WHERE order_status = 'Delivery') AS delivered_order_count,
+           AVG((order_status = 'Delivery')::int) AS success_rate,
+           COUNT(*) FILTER (WHERE sla_breached) AS sla_breaches
+    FROM vw_order_facts
+    GROUP BY delivery_city, delivery_man_id
 ),
 ranked AS (
-    SELECT d.*,
-           DENSE_RANK() OVER (PARTITION BY d.delivery_city
-                              ORDER BY d.delivered_order_count DESC) AS rank
-    FROM delivered d
+    SELECT *,
+           ROW_NUMBER() OVER (
+               PARTITION BY delivery_city
+               ORDER BY delivered_order_count DESC, success_rate DESC,
+                        sla_breaches ASC, delivery_man_id ASC
+           ) AS rank
+    FROM city_riders
 )
 SELECT r.delivery_city,
        r.delivery_man_id,
-       dm.name                AS delivery_man_name,
+       dm.name AS delivery_man_name,
        r.delivered_order_count,
        r.rank
 FROM ranked r
 JOIN delivery_men dm ON dm.id = r.delivery_man_id
 WHERE r.rank <= 3
-ORDER BY r.delivery_city, r.rank, r.delivery_man_id;
+ORDER BY r.delivery_city, r.rank;

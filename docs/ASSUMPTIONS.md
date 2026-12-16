@@ -39,8 +39,8 @@ These are choices, not rules given by the assessment. Each is shown on the SQL A
    Sensitivity: calendar-day window gives 22 instead of 23; any outcome gives 34.
 9. **Q3 registered city** = third comma-separated part of `address`, trimmed. "Received" = delivered (66 customers);
    any outcome gives 85. Malformed addresses would be excluded and listed (there are none).
-10. **Q4 ties** use `DENSE_RANK()`: equal delivered counts share a rank and all riders with rank ≤ 3 are returned
-    (40 rows; Bogura, Feni, Gazipur and Narayanganj have ties).
+10. **Q4** uses `ROW_NUMBER()` to select up to three assigned riders per delivery city. Rank by delivered orders,
+    then higher success rate, fewer SLA breaches, and lower rider ID (36 rows across 12 cities).
 11. **Q5 tenure** = latest `order_delivery_date` as a date (21 Apr 2026) − `joining_date` as a date, in days.
     **Return ratio** = returned ÷ all assigned orders. Both thresholds are strict.
 12. **Q6** identifies City Change by description text, keeps one row per order (`DISTINCT ON`, first event), takes the
