@@ -51,10 +51,6 @@ These are choices, not rules given by the assessment. Each is shown on the SQL A
 
 ## Theme switching (implementation note)
 
-The sidebar Dark/Light selector is application-level. The choice is kept in the URL (`?theme=`), so it survives page
-changes and reloads. Custom elements (cards, KPI tiles, sidebar, background) are themed with CSS variables, and charts
-with a Plotly template. Streamlit draws its data grids and widgets from its own theme, which CSS cannot change; both
-variants are defined in `.streamlit/config.toml`, and the selector stores the matching choice where Streamlit's own
-Settings menu does, then reloads once. **Limitation:** that one reload happens on the first visit and on each switch,
-and it resets unsaved page state such as filters. If a browser blocks local storage, charts and custom elements still
-switch, but data grids keep Streamlit's default.
+The toolbar keeps the Dark/Light choice in the URL (`?theme=`). CSS variables and a Plotly template style the
+dashboard. Native widgets and data grids use the colors defined in `.streamlit/config.toml`. The toolbar applies
+Streamlit's native theme action in place, so switching themes preserves your filters and the current page.

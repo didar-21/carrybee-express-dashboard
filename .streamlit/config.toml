@@ -1,6 +1,6 @@
 # Native Streamlit theme. Both variants are defined so data grids and widgets match the
-# app's Dark/Light selector (the selector stores "Dark"/"Light" the same way Streamlit's
-# own Settings menu does). Colours mirror utils/theme.py.
+# app's Dark/Light selector. Viewer mode keeps the native theme menu available
+# on both local and hosted dashboards. Colours mirror utils/theme.py.
 [server]
 headless = true
 runOnSave = false
@@ -9,7 +9,7 @@ runOnSave = false
 gatherUsageStats = false
 
 [client]
-toolbarMode = "minimal"
+toolbarMode = "viewer"
 showErrorDetails = false
 
 [theme]

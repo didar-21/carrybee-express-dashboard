@@ -43,7 +43,6 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1500, "height": 1100})
 
     pg.goto(f"{BASE}/?theme=dark")
-    time.sleep(7)            # first visit: one reload while the native theme is synced
     settle(pg, 3)
     check("overview loads with all 700 orders", caption(pg) == 700)
 
@@ -85,18 +84,25 @@ with sync_playwright() as p:
     settle(pg, 2)
     check("reset after a chart click stays reset", caption(pg) == 700 and exceptions(pg) == 0)
 
-    # Theme switch
-    pg.locator('.st-key-toolbar').get_by_text("Light", exact=True).click()
-    settle(pg, 3)
-    settle(pg, 2)
-    bg = pg.evaluate("getComputedStyle(document.querySelector('.stApp')).backgroundColor")
-    check("theme switch to Light", "theme=light" in pg.url and "244, 246, 250" in bg, f"{pg.url} bg={bg}")
-    grid_bg = pg.evaluate("() => { const s = localStorage; return Object.keys(s).filter(k => k.startsWith('stActiveTheme')).map(k => s[k]); }")
-    check("native Streamlit theme stored as Light", all(v == '"Light"' for v in grid_bg) and len(grid_bg) > 0, str(grid_bg[:3]))
-    pg.locator('.st-key-toolbar').get_by_text("Dark", exact=True).click()
-    settle(pg, 3)
-    settle(pg, 2)
-    check("theme switch back to Dark", "theme=dark" in pg.url)
+    # Theme changes preserve the document, active filter and native widgets.
+    pg.locator('[data-testid="stMultiSelect"]').first.click()
+    pg.get_by_role("option", name="Dhaka", exact=True).click()
+    pg.keyboard.press("Escape")
+    settle(pg)
+    pg.evaluate("window.themeSwitchProbe = true")
+    for choice, color in (("Light", "244, 246, 250"), ("Dark", "11, 15, 23")):
+        pg.locator('.st-key-toolbar').get_by_text(choice, exact=True).click()
+        settle(pg)
+        bg = pg.evaluate("getComputedStyle(document.querySelector('.stApp')).backgroundColor")
+        check(f"theme switches to {choice} with the filter intact",
+              f"theme={choice.lower()}" in pg.url and color in bg and caption(pg) == 114)
+        check("theme switch keeps the same document", pg.evaluate("window.themeSwitchProbe") is True)
+        pg.get_by_test_id("stMainMenuButton").click()
+        native = pg.get_by_test_id(f"stMainMenuItem-theme-{choice}")
+        check(f"native widgets use {choice}", native.get_attribute("aria-checked") == "true")
+        pg.keyboard.press("Escape")
+    pg.get_by_role("button", name="Reset").first.click()
+    settle(pg)
 
     # Order analysis: empty state and order detail
     pg.goto(f"{BASE}/orders?theme=dark")
@@ -140,9 +146,8 @@ with sync_playwright() as p:
     # Mobile width
     m = b.new_page(viewport={"width": 390, "height": 844}, is_mobile=True)
     m.goto(f"{BASE}/?theme=dark")
-    time.sleep(7)            # new browser context: the one-off theme-sync reload happens again
     overflow = None
-    for _ in range(3):       # on a slow server the reload can land while we measure
+    for _ in range(3):
         settle(m, 4)
         try:
             overflow = m.evaluate("document.querySelector('[data-testid=\"stMain\"]').scrollWidth - window.innerWidth")

@@ -188,6 +188,12 @@ hr { border-color: var(--cb-border) !important; }
 }
 [data-testid="stHeader"] [data-testid="stLogo"], [data-testid="stHeader"] img[data-testid="stHeaderLogo"] { height: 34px !important; }
 
+/* Hide the native menu while the toolbar applies its theme action. */
+html[data-cb-theme-sync] [data-testid="stMainMenuPopover"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* toolbar row above every page */
 .st-key-toolbar { margin: 0 0 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--cb-border); }
 [data-testid="stMainBlockContainer"], .block-container { padding-top: 4.2rem !important; }

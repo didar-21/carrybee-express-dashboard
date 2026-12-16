@@ -6,9 +6,8 @@ How Dark/Light works (see docs/ASSUMPTIONS.md "Theme switching"):
 * Custom components (cards, KPI tiles, sidebar, page background) are themed by CSS
   variables injected below; Plotly charts use `plotly_template()`.
 * Native Streamlit widgets and data grids are drawn by Streamlit's own theme. Both
-  variants are defined in .streamlit/config.toml. When the user switches, a tiny script
-  stores the matching choice where Streamlit's Settings menu stores it and reloads,
-  so grids and widgets follow the same theme.
+  variants are defined in .streamlit/config.toml. The selector applies the matching
+  native theme in place through Streamlit's theme menu.
 """
 from __future__ import annotations
 
@@ -115,34 +114,65 @@ def inject_css() -> None:
     st.html(f"<style>{fonts}\n:root {{\n{variables}\n  --cb-font: {FONT_STACK};\n  --cb-mono: {MONO_STACK};\n}}\n{css}</style>")
 
 
-def sync_native_theme(page_paths: list[str], current_path: str) -> None:
-    """Keep Streamlit's native theme (data grids, widgets) in step with the app theme.
-    Writes the value Streamlit's Settings menu would write for every page path, and
-    reloads once if the native theme differs. No-op when they already match.
-    The script runs in the page itself (st.html), so it executes as soon as the app renders.
-    Only constant code plus JSON-encoded theme/page names is injected (no user input)."""
+def sync_native_theme() -> None:
+    """Use Streamlit's own theme action to update native widgets without reloading."""
     want = "Light" if current_theme() == "light" else "Dark"
     st.html(f"""
 <script>
 (function() {{
-  try {{
-    const w = window, want = {json.dumps(want)};
-    const path = w.location.pathname.replace(/\\/$/, "");
-    const cur = {json.dumps(current_path)};
-    let base = cur && path.endsWith("/" + cur) ? path.slice(0, -cur.length - 1) : path;
-    const pages = {json.dumps(page_paths)};
-    const paths = new Set([w.location.pathname, base || "/", base + "/"]);
-    pages.forEach(p => paths.add((base + "/" + p).replace(/\\/\\/+/g, "/")));
-    let changed = false;
-    paths.forEach(p => {{
-      const key = "stActiveTheme-" + p + "-v2";
-      if (w.localStorage.getItem(key) !== JSON.stringify(want)) {{
-        w.localStorage.setItem(key, JSON.stringify(want));
-        if (p === w.location.pathname) changed = true;
+  const want = {json.dumps(want)};
+  const selectTheme = () => {{
+    const menu = document.querySelector('[data-testid="stMainMenuButton"]');
+    if (!menu) return;
+    const state = window.carrybeeNativeTheme ??= {{}};
+    state.wanted = want;
+    if (state.pending || state.applied === want) return;
+    state.pending = true;
+
+    const openedHere = menu.getAttribute('aria-expanded') !== 'true';
+    const focus = document.activeElement;
+    const root = document.documentElement;
+    const finish = () => {{
+      observer.disconnect();
+      clearTimeout(timeout);
+      if (openedHere) {{
+        if (menu.getAttribute('aria-expanded') === 'true') menu.click();
+        requestAnimationFrame(() => {{
+          if (!state.pending) root.removeAttribute('data-cb-theme-sync');
+          if (focus instanceof HTMLElement) focus.focus({{preventScroll: true}});
+        }});
       }}
+      state.pending = false;
+    }};
+    const apply = () => {{
+      const choice = document.querySelector(
+        '[data-testid="stMainMenuItem-theme-' + state.wanted + '"]'
+      );
+      if (!choice) return;
+      if (choice.getAttribute('aria-checked') !== 'true') choice.click();
+      state.applied = state.wanted;
+      finish();
+    }};
+    const observer = new MutationObserver(apply);
+    const timeout = setTimeout(finish, 1500);
+    observer.observe(document.body, {{childList: true, subtree: true}});
+    if (openedHere) {{
+      root.setAttribute('data-cb-theme-sync', '');
+      menu.click();
+    }}
+    apply();
+  }};
+  if (document.querySelector('[data-testid="stMainMenuButton"]')) {{
+    selectTheme();
+  }} else {{
+    const observer = new MutationObserver(() => {{
+      if (!document.querySelector('[data-testid="stMainMenuButton"]')) return;
+      observer.disconnect();
+      selectTheme();
     }});
-    if (changed) w.location.reload();
-  }} catch (e) {{ /* storage blocked: CSS-themed components still switch */ }}
+    observer.observe(document.body, {{childList: true, subtree: true}});
+    setTimeout(() => observer.disconnect(), 1500);
+  }}
 }})();
 </script>""", unsafe_allow_javascript=True)
 

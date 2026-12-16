@@ -57,6 +57,6 @@ PAGES = [
 render_branding()
 page = st.navigation(PAGES, position="top")
 render_toolbar()
-sync_native_theme([p.url_path for p in PAGES], page.url_path)
+sync_native_theme()
 inject_motion()
 page.run()
